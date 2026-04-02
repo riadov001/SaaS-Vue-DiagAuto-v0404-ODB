@@ -1,27 +1,16 @@
 import { useState, useEffect, useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import {
+  useGetTechnicianRoute,
+  useUpdateAppointment,
+  getGetTechnicianRouteQueryKey,
+} from "@workspace/api-client-react";
 import { formatDateTime, getStatusLabel, getStatusColor, cn } from "@/lib/utils";
 import { MapPin, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-interface RouteAppointment {
-  id: string;
-  vehicleMake: string;
-  vehicleModel: string;
-  vehicleYear: number;
-  customerName: string;
-  customerPhone?: string | null;
-  customerAddress: string;
-  scheduledAt?: string | null;
-  status: string;
-  lat?: number | null;
-  lng?: number | null;
-  distanceKm?: number | null;
-}
 
 export default function TechnicianRoutePage() {
   const { user } = useAuth();
@@ -34,26 +23,23 @@ export default function TechnicianRoutePage() {
   const today = new Date().toISOString().slice(0, 10);
   const [selectedDate, setSelectedDate] = useState(today);
 
-  const { data: appointments, isLoading } = useQuery({
-    queryKey: ["technician-route", selectedDate],
-    queryFn: () =>
-      api.get<{ appointments: RouteAppointment[] }>(`/technician/route?date=${selectedDate}`),
-  });
+  const { data: route, isLoading } = useGetTechnicianRoute();
 
-  const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
-      api.put(`/appointments/${id}`, { status }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["technician-route"] });
-      toast({ title: "Statut mis a jour" });
+  const updateStatusMutation = useUpdateAppointment({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getGetTechnicianRouteQueryKey() });
+        toast({ title: "Statut mis a jour" });
+      },
+      onError: (err) => {
+        toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+      },
     },
-    onError: (err: any) => toast({ title: err.message, variant: "destructive" }),
   });
 
   useEffect(() => {
-    const apts = appointments?.appointments || [];
-    const validApts = apts.filter((a) => a.lat && a.lng);
-    if (validApts.length === 0 || !mapRef.current) return;
+    const appointments = route?.appointments || [];
+    if (appointments.length === 0 || !mapRef.current) return;
 
     const initMap = async () => {
       try {
@@ -68,26 +54,8 @@ export default function TechnicianRoutePage() {
           attribution: "© OpenStreetMap contributors",
         }).addTo(map);
         mapInstanceRef.current = map;
-
-        const bounds: [number, number][] = [];
-        validApts.forEach((apt, i) => {
-          if (!apt.lat || !apt.lng) return;
-          const icon = L.divIcon({
-            html: `<div style="background:#1e40af;color:white;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.3)">${i + 1}</div>`,
-            className: "",
-            iconSize: [26, 26],
-            iconAnchor: [13, 13],
-          });
-          const marker = L.marker([apt.lat, apt.lng], { icon });
-          marker.bindPopup(
-            `<div style="min-width:180px"><strong>${apt.vehicleYear} ${apt.vehicleMake} ${apt.vehicleModel}</strong><br/>${apt.customerName}<br/><small>${apt.customerAddress}</small></div>`,
-          );
-          marker.addTo(map);
-          bounds.push([apt.lat, apt.lng]);
-        });
-        if (bounds.length > 0) map.fitBounds(bounds, { padding: [40, 40] });
       } catch (_) {
-        // Leaflet unavailable in this env
+        // Leaflet unavailable
       }
     };
 
@@ -98,19 +66,18 @@ export default function TechnicianRoutePage() {
         mapInstanceRef.current = null;
       }
     };
-  }, [appointments]);
+  }, [route]);
 
   if (!user || user.role !== "technician") {
     navigate("/connexion");
     return null;
   }
 
-  const aptsList = appointments?.appointments || [];
+  const aptsList = route?.appointments || [];
 
   return (
     <AppLayout title="Ma tournee">
       <div className="space-y-4">
-        {/* Date selector */}
         <div className="flex items-center gap-3">
           <label className="text-sm font-medium text-muted-foreground">Date</label>
           <input
@@ -124,14 +91,12 @@ export default function TechnicianRoutePage() {
           </span>
         </div>
 
-        {/* Map */}
-        {aptsList.some((a) => a.lat && a.lng) && (
+        {aptsList.length > 0 && (
           <div className="bg-card border border-border rounded-xl overflow-hidden">
             <div ref={mapRef} style={{ height: 300 }} />
           </div>
         )}
 
-        {/* Appointments list */}
         <div className="space-y-3">
           {isLoading ? (
             Array.from({ length: 3 }).map((_, i) => (
@@ -196,7 +161,7 @@ export default function TechnicianRoutePage() {
                           onClick={() =>
                             updateStatusMutation.mutate({
                               id: apt.id,
-                              status: "in_progress",
+                              data: { status: "in_progress" },
                             })
                           }
                           className="text-xs bg-primary text-white px-2.5 py-1 rounded-lg hover:bg-primary/90"
@@ -209,7 +174,7 @@ export default function TechnicianRoutePage() {
                           onClick={() =>
                             updateStatusMutation.mutate({
                               id: apt.id,
-                              status: "completed",
+                              data: { status: "completed" },
                             })
                           }
                           className="text-xs bg-green-600 text-white px-2.5 py-1 rounded-lg hover:bg-green-700"

@@ -1,22 +1,15 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import {
+  useGetObdConfig,
+  useUpdateObdConfig,
+  getGetObdConfigQueryKey,
+} from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { Save } from "lucide-react";
-
-interface ObdConfig {
-  id: string;
-  cableName: string;
-  cableModel: string;
-  adapterType: string;
-  baseLat?: number | null;
-  baseLng?: number | null;
-  baseAddress?: string | null;
-  updatedAt: string;
-}
 
 export default function OBDConfigPage() {
   const { user } = useAuth();
@@ -33,10 +26,7 @@ export default function OBDConfigPage() {
     baseLng: "",
   });
 
-  const { data: config, isLoading } = useQuery({
-    queryKey: ["obd-config"],
-    queryFn: () => api.get<ObdConfig>("/obd-config"),
-  });
+  const { data: config, isLoading } = useGetObdConfig();
 
   useEffect(() => {
     if (config) {
@@ -51,19 +41,15 @@ export default function OBDConfigPage() {
     }
   }, [config]);
 
-  const updateMutation = useMutation({
-    mutationFn: (body: typeof form) =>
-      api.put("/obd-config", {
-        ...body,
-        baseLat: body.baseLat ? parseFloat(body.baseLat) : undefined,
-        baseLng: body.baseLng ? parseFloat(body.baseLng) : undefined,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["obd-config"] });
-      toast({ title: "Configuration mise a jour" });
-    },
-    onError: (err: any) => {
-      toast({ title: err.message, variant: "destructive" });
+  const updateMutation = useUpdateObdConfig({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getGetObdConfigQueryKey() });
+        toast({ title: "Configuration mise a jour" });
+      },
+      onError: (err) => {
+        toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+      },
     },
   });
 
@@ -83,7 +69,16 @@ export default function OBDConfigPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            updateMutation.mutate(form);
+            updateMutation.mutate({
+              data: {
+                cableName: form.cableName,
+                cableModel: form.cableModel,
+                adapterType: form.adapterType,
+                baseAddress: form.baseAddress,
+                baseLat: form.baseLat ? parseFloat(form.baseLat) : undefined,
+                baseLng: form.baseLng ? parseFloat(form.baseLng) : undefined,
+              },
+            });
           }}
           className="space-y-6"
         >

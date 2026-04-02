@@ -1,7 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import { useGetMyAppointments } from "@workspace/api-client-react";
 import {
   formatPrice,
   formatDateTime,
@@ -10,29 +9,13 @@ import {
   cn,
 } from "@/lib/utils";
 import { Wrench, Plus, Calendar, CheckCircle } from "lucide-react";
-
-interface Appointment {
-  id: string;
-  vehicleMake: string;
-  vehicleModel: string;
-  vehicleYear: number;
-  vehiclePlate?: string | null;
-  customerAddress: string;
-  priceEuroCents: number;
-  status: string;
-  createdAt: string;
-  scheduledAt?: string | null;
-}
+import { Link } from "wouter";
 
 export default function CustomerAppointmentsPage() {
   const { user, logout } = useAuth();
   const [, navigate] = useLocation();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["my-appointments"],
-    queryFn: () => api.get<{ data: Appointment[] }>("/appointments/my"),
-    enabled: !!user,
-  });
+  const { data, isLoading } = useGetMyAppointments();
 
   if (!user && !isLoading) {
     navigate("/connexion");

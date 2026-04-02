@@ -1,24 +1,15 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import {
+  useListInvoices,
+  getInvoicePdf,
+  getListInvoicesQueryKey,
+} from "@workspace/api-client-react";
 import { formatPrice, formatDate } from "@/lib/utils";
 import { Download } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-interface Invoice {
-  id: string;
-  appointmentId: string;
-  customerName: string;
-  customerEmail: string;
-  vehicleMake: string;
-  vehicleModel: string;
-  vehicleYear: number;
-  amountCents: number;
-  issuedAt: string;
-}
 
 export default function InvoicesPage() {
   const { user } = useAuth();
@@ -26,11 +17,7 @@ export default function InvoicesPage() {
   const { toast } = useToast();
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["invoices", page],
-    queryFn: () =>
-      api.get<{ data: Invoice[]; total: number }>(`/invoices?page=${page}&limit=20`),
-  });
+  const { data, isLoading } = useListInvoices({ page, limit: 20 });
 
   if (!user || !["admin", "superadmin"].includes(user.role)) {
     navigate("/connexion");
@@ -39,17 +26,15 @@ export default function InvoicesPage() {
 
   const handleDownloadPdf = async (invoiceId: string) => {
     try {
-      const result = await api.get<{ html: string; invoice: Invoice }>(
-        `/invoices/${invoiceId}/pdf`,
-      );
+      const result = await getInvoicePdf(invoiceId);
       const w = window.open("", "_blank");
       if (w) {
         w.document.write(result.html);
         w.document.close();
         w.print();
       }
-    } catch (err: any) {
-      toast({ title: err.message, variant: "destructive" });
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
     }
   };
 

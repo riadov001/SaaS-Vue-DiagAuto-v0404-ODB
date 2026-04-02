@@ -1,16 +1,23 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams, Link, useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import {
+  useGetAppointment,
+  useUpdateInterventionSheet,
+  analyzeObd,
+  customFetch,
+  getGetAppointmentQueryKey,
+} from "@workspace/api-client-react";
+import type { ObdAnalysisResponse } from "@workspace/api-client-react";
 import { formatDateTime } from "@/lib/utils";
 import { ArrowLeft, Save, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function InterventionPage() {
-  const params = useParams();
-  const id = (params as any).id;
+  const params = useParams<{ id: string }>();
+  const id = params.id ?? "";
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -23,12 +30,10 @@ export default function InterventionPage() {
     technicianNotes: "",
   });
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [aiResult, setAiResult] = useState<any>(null);
+  const [aiResult, setAiResult] = useState<ObdAnalysisResponse | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const { data: appointment, isLoading } = useQuery({
-    queryKey: ["appointment", id],
-    queryFn: () => api.get<any>(`/appointments/${id}`),
-  });
+  const { data: appointment, isLoading } = useGetAppointment(id);
 
   useEffect(() => {
     if (appointment?.interventionSheet) {
@@ -42,28 +47,48 @@ export default function InterventionPage() {
     }
   }, [appointment]);
 
-  const saveMutation = useMutation({
-    mutationFn: () => {
-      const sheetId = appointment?.interventionSheet?.id;
-      const body = { ...form };
-      if (sheetId) {
-        return api.put(`/intervention-sheets/${sheetId}`, body);
-      } else {
-        return api.post("/intervention-sheets", { ...body, appointmentId: id });
-      }
+  const updateSheetMutation = useUpdateInterventionSheet({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getGetAppointmentQueryKey(id) });
+        toast({ title: "Fiche enregistree" });
+      },
+      onError: (err) => {
+        toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+      },
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["appointment", id] });
-      toast({ title: "Fiche enregistree" });
-    },
-    onError: (err: any) => toast({ title: err.message, variant: "destructive" }),
   });
 
-  const analyzeObd = async () => {
+  const handleSave = async () => {
+    const sheetId = appointment?.interventionSheet?.id;
+    setIsSaving(true);
+    try {
+      if (sheetId) {
+        updateSheetMutation.mutate({
+          id: sheetId,
+          data: form,
+        });
+      } else {
+        const resp = await customFetch("/api/intervention-sheets", {
+          method: "POST",
+          body: JSON.stringify({ ...form, appointmentId: id }),
+          headers: { "Content-Type": "application/json" },
+        });
+        void queryClient.invalidateQueries({ queryKey: getGetAppointmentQueryKey(id) });
+        toast({ title: "Fiche enregistree" });
+      }
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const runAnalyzeObd = async () => {
     if (!form.obdCodes || !appointment) return;
     setIsAnalyzing(true);
     try {
-      const result = await api.post<any>("/ai/analyze-obd", {
+      const result = await analyzeObd({
         obdCodes: form.obdCodes,
         vehicleMake: appointment.vehicleMake,
         vehicleModel: appointment.vehicleModel,
@@ -75,8 +100,8 @@ export default function InterventionPage() {
         vehicleCondition: result.severity || f.vehicleCondition,
         recommendations: result.recommendations?.join("\n") || f.recommendations,
       }));
-    } catch (err: any) {
-      toast({ title: err.message, variant: "destructive" });
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
     } finally {
       setIsAnalyzing(false);
     }
@@ -113,7 +138,6 @@ export default function InterventionPage() {
           </h2>
         </div>
 
-        {/* Vehicle info */}
         <div className="bg-card border border-border rounded-xl p-5">
           <h3 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">
             Vehicule
@@ -145,13 +169,11 @@ export default function InterventionPage() {
           </div>
         </div>
 
-        {/* Intervention form */}
         <div className="bg-card border border-border rounded-xl p-5 space-y-4">
           <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
             Fiche d'intervention
           </h3>
 
-          {/* OBD Codes */}
           <div>
             <label className="block text-sm font-medium mb-1.5">
               Codes OBD detectes
@@ -165,7 +187,7 @@ export default function InterventionPage() {
                 className="flex-1 px-3 py-2 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
               <button
-                onClick={analyzeObd}
+                onClick={runAnalyzeObd}
                 disabled={isAnalyzing || !form.obdCodes}
                 className="flex items-center gap-1.5 bg-primary text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors"
               >
@@ -175,7 +197,6 @@ export default function InterventionPage() {
             </div>
           </div>
 
-          {/* AI Result */}
           {aiResult && (
             <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
               <p className="text-xs font-semibold text-primary mb-2">
@@ -184,7 +205,7 @@ export default function InterventionPage() {
               <p className="text-sm">{aiResult.analysis}</p>
               {aiResult.recommendations?.length > 0 && (
                 <ul className="mt-2 list-disc pl-4 space-y-0.5">
-                  {aiResult.recommendations.map((r: string, i: number) => (
+                  {aiResult.recommendations.map((r, i) => (
                     <li key={i} className="text-xs text-muted-foreground">
                       {r}
                     </li>
@@ -194,7 +215,6 @@ export default function InterventionPage() {
             </div>
           )}
 
-          {/* Vehicle condition */}
           <div>
             <label className="block text-sm font-medium mb-1.5">
               Etat du vehicule
@@ -214,7 +234,6 @@ export default function InterventionPage() {
             </select>
           </div>
 
-          {/* Recommendations */}
           <div>
             <label className="block text-sm font-medium mb-1.5">
               Recommandations au client
@@ -230,7 +249,6 @@ export default function InterventionPage() {
             />
           </div>
 
-          {/* Technician notes */}
           <div>
             <label className="block text-sm font-medium mb-1.5">
               Notes technicien (internes)
@@ -247,11 +265,11 @@ export default function InterventionPage() {
           </div>
 
           <button
-            onClick={() => saveMutation.mutate()}
-            disabled={saveMutation.isPending}
+            onClick={handleSave}
+            disabled={isSaving}
             className="flex items-center gap-2 bg-primary text-white font-semibold px-6 py-2.5 rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
-            {saveMutation.isPending ? (
+            {isSaving ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <Save className="w-4 h-4" />

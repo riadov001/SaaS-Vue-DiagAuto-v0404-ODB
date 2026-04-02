@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import {
+  calculatePrice,
+  createAppointment,
+  createCheckout,
+} from "@workspace/api-client-react";
 import { formatPrice } from "@/lib/utils";
 import { Wrench, MapPin, Car, User, Loader2, CheckCircle } from "lucide-react";
 
 interface PriceResult {
   priceEuroCents: number;
   distanceKm: number;
-  customerLat: number | null;
-  customerLng: number | null;
+  customerLat?: number | null;
+  customerLng?: number | null;
   breakdown: {
     baseFeeCents: number;
     distanceFeeCents: number;
@@ -49,16 +53,15 @@ export default function BookingPage() {
   const [priceResult, setPriceResult] = useState<PriceResult | null>(null);
   const [isPricingLoading, setIsPricingLoading] = useState(false);
 
-  const calculatePrice = async (address: string) => {
+  const handleCalculatePrice = async (address: string) => {
     if (!address.trim()) return;
     setIsPricingLoading(true);
     try {
-      const result = await api.post<PriceResult>("/pricing/calculate", {
+      const result = await calculatePrice({
         customerAddress: address,
       });
       setPriceResult(result);
-    } catch (err: any) {
-      // Default price if geocoding fails
+    } catch {
       setPriceResult({
         priceEuroCents: 2900,
         distanceKm: 0,
@@ -79,7 +82,7 @@ export default function BookingPage() {
   const handleAddressSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!priceResult) {
-      await calculatePrice(addressForm.address);
+      await handleCalculatePrice(addressForm.address);
     }
     setStep("contact");
   };
@@ -95,8 +98,7 @@ export default function BookingPage() {
     setError("");
 
     try {
-      // Create appointment
-      const appointment = await api.post<{ id: string }>("/appointments", {
+      const appointment = await createAppointment({
         vehicleMake: vehicleForm.make,
         vehicleModel: vehicleForm.model,
         vehicleYear: parseInt(vehicleForm.year),
@@ -110,14 +112,13 @@ export default function BookingPage() {
         priceEuroCents: priceResult.priceEuroCents,
       });
 
-      // Create Stripe checkout session
-      const checkout = await api.post<{ url: string }>("/payments/create-checkout", {
+      const checkout = await createCheckout({
         appointmentId: appointment.id,
       });
 
       window.location.href = checkout.url;
-    } catch (err: any) {
-      setError(err.message || "Erreur lors de la creation du rendez-vous");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors de la creation du rendez-vous");
       setIsLoading(false);
     }
   };
@@ -148,7 +149,6 @@ export default function BookingPage() {
       </header>
 
       <div className="max-w-2xl mx-auto px-4 py-8">
-        {/* Progress steps */}
         <div className="flex items-center justify-between mb-8">
           {steps.map((s, i) => (
             <div key={s.id} className="flex items-center">
@@ -184,7 +184,6 @@ export default function BookingPage() {
         </div>
 
         <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
-          {/* Step 1: Vehicle */}
           {step === "vehicle" && (
             <form onSubmit={handleVehicleSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
@@ -246,7 +245,6 @@ export default function BookingPage() {
             </form>
           )}
 
-          {/* Step 2: Address */}
           {step === "address" && (
             <form onSubmit={handleAddressSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
@@ -261,7 +259,7 @@ export default function BookingPage() {
                   type="text"
                   value={addressForm.address}
                   onChange={(e) => setAddressForm({ ...addressForm, address: e.target.value })}
-                  onBlur={(e) => calculatePrice(e.target.value)}
+                  onBlur={(e) => handleCalculatePrice(e.target.value)}
                   required
                   placeholder="15 rue de la Paix, 75001 Paris"
                   className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
@@ -283,7 +281,6 @@ export default function BookingPage() {
                 />
               </div>
 
-              {/* Price preview */}
               {isPricingLoading ? (
                 <div className="bg-muted/50 rounded-xl p-4 flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-primary" />
@@ -324,7 +321,7 @@ export default function BookingPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-2 flex-1 bg-primary text-white font-semibold py-2.5 rounded-lg hover:bg-primary/90 transition-colors"
+                  className="flex-1 bg-primary text-white font-semibold py-2.5 rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   Continuer
                 </button>
@@ -332,7 +329,6 @@ export default function BookingPage() {
             </form>
           )}
 
-          {/* Step 3: Contact */}
           {step === "contact" && (
             <form onSubmit={handleContactSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
@@ -384,7 +380,6 @@ export default function BookingPage() {
             </form>
           )}
 
-          {/* Step 4: Summary */}
           {step === "summary" && (
             <div className="space-y-4">
               <h2 className="text-lg font-semibold mb-4">Recapitulatif</h2>
