@@ -60,7 +60,7 @@ router.put("/obd-config", requireSuperadmin, async (req, res) => {
     if (baseLat !== undefined) updateData.baseLat = baseLat;
     if (baseLng !== undefined) updateData.baseLng = baseLng;
     if (baseAddress !== undefined) updateData.baseAddress = baseAddress;
-    if (settings !== undefined) updateData.settings = settings;
+    if (settings !== undefined) updateData.settings = settings as Record<string, unknown> | null;
 
     let config: DbObdConfig;
     if (configs.length === 0) {
@@ -73,7 +73,7 @@ router.put("/obd-config", requireSuperadmin, async (req, res) => {
           baseLat,
           baseLng,
           baseAddress,
-          settings,
+          settings: (settings ?? null) as Record<string, unknown> | null,
         })
         .returning();
       config = created;

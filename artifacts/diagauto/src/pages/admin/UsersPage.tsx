@@ -123,11 +123,13 @@ export default function UsersPage() {
       updateMutation.mutate({ id: editingUser.id, data });
     } else {
       createMutation.mutate({
-        email: form.email,
-        password: form.password,
-        name: form.name,
-        phone: form.phone || undefined,
-        role: form.role as CreateUserBodyRole,
+        data: {
+          email: form.email,
+          password: form.password,
+          name: form.name,
+          phone: form.phone || undefined,
+          role: form.role as CreateUserBodyRole,
+        },
       });
     }
   };

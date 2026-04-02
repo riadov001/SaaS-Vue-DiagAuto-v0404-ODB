@@ -9,7 +9,7 @@ import {
   useUpdateAppointment,
   getListAppointmentsQueryKey,
 } from "@workspace/api-client-react";
-import type { ListAppointmentsStatus } from "@workspace/api-client-react";
+import type { ListAppointmentsStatus, UpdateAppointmentBodyStatus } from "@workspace/api-client-react";
 import {
   formatPrice,
   formatDateTime,
@@ -160,7 +160,7 @@ export default function AppointmentsPage() {
                           onChange={(e) =>
                             updateMutation.mutate({
                               id: apt.id,
-                              data: { technicianId: e.target.value || null },
+                              data: { technicianId: e.target.value || undefined },
                             })
                           }
                           className="text-xs border border-input rounded px-2 py-1 bg-background max-w-32"
@@ -179,7 +179,7 @@ export default function AppointmentsPage() {
                           onChange={(e) =>
                             updateMutation.mutate({
                               id: apt.id,
-                              data: { status: e.target.value },
+                              data: { status: e.target.value as UpdateAppointmentBodyStatus },
                             })
                           }
                           className={cn(

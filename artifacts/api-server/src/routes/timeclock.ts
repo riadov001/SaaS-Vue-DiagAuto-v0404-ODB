@@ -49,12 +49,10 @@ router.post(
         .limit(1);
 
       if (existing.length > 0) {
-        // Update clock-in time
-        const { eq: eqDrizzle } = await import("drizzle-orm");
         const [updated] = await db
           .update(timeclockEntriesTable)
           .set({ clockedInAt: new Date(), clockedOutAt: null, durationMinutes: null })
-          .where(eqDrizzle(timeclockEntriesTable.id, existing[0].id))
+          .where(eq(timeclockEntriesTable.id, existing[0].id))
           .returning();
 
         // Update appointment status to in_progress

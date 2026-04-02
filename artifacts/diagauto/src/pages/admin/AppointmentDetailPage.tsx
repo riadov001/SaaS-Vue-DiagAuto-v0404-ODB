@@ -10,7 +10,7 @@ import {
   analyzeObd,
   getGetAppointmentQueryKey,
 } from "@workspace/api-client-react";
-import type { ObdAnalysisResponse } from "@workspace/api-client-react";
+import type { ObdAnalysisResponse, UpdateAppointmentBodyStatus } from "@workspace/api-client-react";
 import {
   formatPrice,
   formatDateTime,
@@ -71,7 +71,7 @@ export default function AppointmentDetailPage() {
           id: appointment.interventionSheet.id,
           data: {
             obdCodes,
-            aiAnalysis: result.analysis,
+            technicianNotes: result.analysis,
             recommendations: result.recommendations?.join("\n"),
           },
         });
@@ -174,7 +174,7 @@ export default function AppointmentDetailPage() {
             {["pending", "confirmed", "in_progress", "completed", "cancelled"].map((s) => (
               <button
                 key={s}
-                onClick={() => updateMutation.mutate({ id: id ?? "", data: { status: s } })}
+                onClick={() => updateMutation.mutate({ id: id ?? "", data: { status: s as UpdateAppointmentBodyStatus } })}
                 disabled={appointment.status === s}
                 className={cn(
                   "text-sm px-3 py-1.5 rounded-lg border transition-colors font-medium",
