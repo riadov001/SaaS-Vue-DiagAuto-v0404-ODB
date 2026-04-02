@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "hKf0Dq-acPdAJol0MH5p9"
+uri = "file://diagauto-hostinger.zip"
+type = "unspecified"
+title = "DiagAuto - Package Hostinger (1.2 MB)"

@@ -36,6 +36,7 @@ app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
+      if (process.env.SERVE_STATIC === "1") return callback(null, true);
       const allowed =
         origin.endsWith(".replit.dev") ||
         origin.endsWith(".replit.app") ||
@@ -61,13 +62,24 @@ app.use(
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: process.env.REPLIT_DEPLOYMENT === "1",
-      sameSite: process.env.REPLIT_DEPLOYMENT === "1" ? "none" : "lax",
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     },
   }),
 );
 
 app.use("/api", router);
+
+if (process.env.SERVE_STATIC === "1") {
+  const { default: path } = await import("path");
+  const { fileURLToPath } = await import("url");
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const publicDir = path.resolve(__dirname, "..", "public");
+  app.use(express.static(publicDir));
+  app.get("*", (_req, res) => {
+    res.sendFile(path.join(publicDir, "index.html"));
+  });
+}
 
 export default app;
