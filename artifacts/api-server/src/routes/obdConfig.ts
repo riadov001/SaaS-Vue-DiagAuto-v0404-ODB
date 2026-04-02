@@ -1,7 +1,17 @@
 import { Router } from "express";
+import { eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { obdConfigTable } from "@workspace/db/schema";
+import type { InferSelectModel } from "drizzle-orm";
 import { requireSuperadmin } from "../middleware/auth.js";
+
+type DbObdConfig = InferSelectModel<typeof obdConfigTable>;
+type ObdConfigUpdate = Partial<
+  Pick<
+    DbObdConfig,
+    "cableName" | "cableModel" | "adapterType" | "baseLat" | "baseLng" | "baseAddress" | "settings" | "updatedAt"
+  >
+>;
 
 const router = Router();
 
@@ -31,11 +41,19 @@ router.put("/obd-config", requireSuperadmin, async (req, res) => {
       baseLng,
       baseAddress,
       settings,
-    } = req.body;
+    } = req.body as {
+      cableName?: string;
+      cableModel?: string;
+      adapterType?: string;
+      baseLat?: number;
+      baseLng?: number;
+      baseAddress?: string;
+      settings?: unknown;
+    };
 
     const configs = await db.select().from(obdConfigTable).limit(1);
 
-    const updateData: any = { updatedAt: new Date() };
+    const updateData: ObdConfigUpdate = { updatedAt: new Date() };
     if (cableName !== undefined) updateData.cableName = cableName;
     if (cableModel !== undefined) updateData.cableModel = cableModel;
     if (adapterType !== undefined) updateData.adapterType = adapterType;
@@ -44,7 +62,7 @@ router.put("/obd-config", requireSuperadmin, async (req, res) => {
     if (baseAddress !== undefined) updateData.baseAddress = baseAddress;
     if (settings !== undefined) updateData.settings = settings;
 
-    let config;
+    let config: DbObdConfig;
     if (configs.length === 0) {
       const [created] = await db
         .insert(obdConfigTable)
@@ -60,7 +78,6 @@ router.put("/obd-config", requireSuperadmin, async (req, res) => {
         .returning();
       config = created;
     } else {
-      const { eq } = await import("drizzle-orm");
       const [updated] = await db
         .update(obdConfigTable)
         .set(updateData)

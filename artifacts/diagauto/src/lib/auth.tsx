@@ -5,24 +5,25 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import { api } from "./api";
+import {
+  getMe,
+  login as apiLogin,
+  logout as apiLogout,
+  register as apiRegister,
+} from "@workspace/api-client-react";
+import type { User } from "@workspace/api-client-react";
 
 export type UserRole = "superadmin" | "admin" | "technician" | "customer";
 
-export interface AuthUser {
-  id: string;
-  email: string;
-  name: string;
-  phone?: string | null;
-  role: UserRole;
-  stripeCustomerId?: string | null;
-  createdAt: string;
-}
+export type AuthUser = Pick<
+  User,
+  "id" | "email" | "name" | "phone" | "role" | "stripeCustomerId" | "createdAt"
+>;
 
 interface AuthContextType {
   user: AuthUser | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AuthUser>;
   register: (data: {
     email: string;
     password: string;
@@ -41,8 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchUser = async () => {
     try {
-      const data = await api.get<AuthUser>("/auth/me");
-      setUser(data);
+      const data = await getMe();
+      setUser(data as AuthUser);
     } catch {
       setUser(null);
     }
@@ -52,12 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchUser().finally(() => setIsLoading(false));
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const data = await api.post<{ user: AuthUser }>("/auth/login", {
-      email,
-      password,
-    });
-    setUser(data.user);
+  const login = async (email: string, password: string): Promise<AuthUser> => {
+    const data = await apiLogin({ email, password });
+    const loggedInUser = data.user as AuthUser;
+    setUser(loggedInUser);
+    return loggedInUser;
   };
 
   const register = async (formData: {
@@ -66,12 +66,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     name: string;
     phone?: string;
   }) => {
-    const data = await api.post<{ user: AuthUser }>("/auth/register", formData);
-    setUser(data.user);
+    const data = await apiRegister(formData);
+    setUser(data.user as AuthUser);
   };
 
   const logout = async () => {
-    await api.post("/auth/logout");
+    await apiLogout();
     setUser(null);
   };
 
@@ -95,6 +95,6 @@ export function useRequireAuth(allowedRoles?: UserRole[]) {
   const isAllowed =
     !isLoading &&
     user !== null &&
-    (allowedRoles ? allowedRoles.includes(user.role) : true);
+    (allowedRoles ? allowedRoles.includes(user.role as UserRole) : true);
   return { user, isLoading, isAllowed };
 }

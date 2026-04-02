@@ -1,9 +1,15 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import {
+  useListAppointments,
+  useListTechnicians,
+  useUpdateAppointment,
+  getListAppointmentsQueryKey,
+} from "@workspace/api-client-react";
+import type { ListAppointmentsStatus } from "@workspace/api-client-react";
 import {
   formatPrice,
   formatDateTime,
@@ -11,30 +17,8 @@ import {
   getStatusColor,
   cn,
 } from "@/lib/utils";
-import { Search, Filter, Plus } from "lucide-react";
+import { Search, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-interface Appointment {
-  id: string;
-  vehicleMake: string;
-  vehicleModel: string;
-  vehicleYear: number;
-  vehiclePlate?: string | null;
-  customerName: string;
-  customerEmail: string;
-  customerAddress: string;
-  priceEuroCents: number;
-  status: string;
-  createdAt: string;
-  scheduledAt?: string | null;
-  technicianId?: string | null;
-}
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-}
 
 export default function AppointmentsPage() {
   const { user } = useAuth();
@@ -43,34 +27,26 @@ export default function AppointmentsPage() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ListAppointmentsStatus | "">("");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["appointments", statusFilter, page],
-    queryFn: () => {
-      const params = new URLSearchParams({ page: page.toString(), limit: "20" });
-      if (statusFilter) params.set("status", statusFilter);
-      return api.get<{ data: Appointment[]; total: number; page: number; limit: number }>(
-        `/appointments?${params}`,
-      );
-    },
+  const { data, isLoading } = useListAppointments({
+    status: statusFilter || undefined,
+    page,
+    limit: 20,
   });
 
-  const { data: technicians } = useQuery({
-    queryKey: ["technicians"],
-    queryFn: () => api.get<{ data: User[] }>("/users/technicians"),
-  });
+  const { data: technicians } = useListTechnicians();
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) =>
-      api.put(`/appointments/${id}`, body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["appointments"] });
-      toast({ title: "Mis a jour avec succes" });
-    },
-    onError: (err: any) => {
-      toast({ title: err.message, variant: "destructive" });
+  const updateMutation = useUpdateAppointment({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
+        toast({ title: "Mis a jour avec succes" });
+      },
+      onError: (err) => {
+        toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+      },
     },
   });
 
@@ -107,7 +83,7 @@ export default function AppointmentsPage() {
           </div>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => setStatusFilter(e.target.value as ListAppointmentsStatus | "")}
             className="px-3 py-2 border border-input rounded-lg text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
           >
             <option value="">Tous les statuts</option>
@@ -184,7 +160,7 @@ export default function AppointmentsPage() {
                           onChange={(e) =>
                             updateMutation.mutate({
                               id: apt.id,
-                              body: { technicianId: e.target.value || null },
+                              data: { technicianId: e.target.value || null },
                             })
                           }
                           className="text-xs border border-input rounded px-2 py-1 bg-background max-w-32"
@@ -203,7 +179,7 @@ export default function AppointmentsPage() {
                           onChange={(e) =>
                             updateMutation.mutate({
                               id: apt.id,
-                              body: { status: e.target.value },
+                              data: { status: e.target.value },
                             })
                           }
                           className={cn(

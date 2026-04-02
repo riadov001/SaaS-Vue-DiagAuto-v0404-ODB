@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import { useGetDashboardStats, useGetRecentAppointments } from "@workspace/api-client-react";
 import { formatPrice, formatDateTime, getStatusLabel, getStatusColor } from "@/lib/utils";
 import {
   Calendar,
@@ -10,48 +9,15 @@ import {
   TrendingUp,
   Clock,
   CheckCircle,
-  XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-interface DashboardStats {
-  totalAppointments: number;
-  pendingAppointments: number;
-  confirmedAppointments: number;
-  completedAppointments: number;
-  cancelledAppointments: number;
-  revenueThisMonthCents: number;
-  totalRevenueCents: number;
-  totalCustomers: number;
-  activeTechnicians: number;
-}
-
-interface Appointment {
-  id: string;
-  vehicleMake: string;
-  vehicleModel: string;
-  vehicleYear: number;
-  customerName: string;
-  customerEmail: string;
-  priceEuroCents: number;
-  status: string;
-  createdAt: string;
-  scheduledAt?: string | null;
-}
 
 export default function DashboardPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
 
-  const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ["dashboard-stats"],
-    queryFn: () => api.get<DashboardStats>("/dashboard/stats"),
-  });
-
-  const { data: recent } = useQuery({
-    queryKey: ["recent-appointments"],
-    queryFn: () => api.get<{ data: Appointment[] }>("/dashboard/recent-appointments?limit=8"),
-  });
+  const { data: stats, isLoading: statsLoading } = useGetDashboardStats();
+  const { data: recent } = useGetRecentAppointments({ limit: 8 });
 
   if (!user || !["admin", "superadmin"].includes(user.role)) {
     navigate("/connexion");

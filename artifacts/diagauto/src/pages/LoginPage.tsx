@@ -17,10 +17,18 @@ export default function LoginPage() {
     setError("");
     setIsLoading(true);
     try {
-      await login(email, password);
-      navigate("/tableau-de-bord");
-    } catch (err: any) {
-      setError(err.message || "Identifiants incorrects");
+      const loggedInUser = await login(email, password);
+      const role = loggedInUser.role;
+      if (role === "technician") {
+        navigate("/ma-tournee");
+      } else if (role === "customer") {
+        navigate("/mes-rendez-vous");
+      } else {
+        navigate("/tableau-de-bord");
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Identifiants incorrects";
+      setError(message);
     } finally {
       setIsLoading(false);
     }

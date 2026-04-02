@@ -1,14 +1,21 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import {
+  useListUsers,
+  useCreateUser,
+  useUpdateUser,
+  useDeleteUser,
+  getListUsersQueryKey,
+} from "@workspace/api-client-react";
+import type { CreateUserBodyRole, UpdateUserBodyRole } from "@workspace/api-client-react";
 import { formatDateTime } from "@/lib/utils";
 import { Plus, Trash2, Edit2, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-interface User {
+interface UserRow {
   id: string;
   email: string;
   name: string;
@@ -31,7 +38,7 @@ export default function UsersPage() {
   const queryClient = useQueryClient();
 
   const [showModal, setShowModal] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -40,47 +47,46 @@ export default function UsersPage() {
     password: "",
   });
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["users"],
-    queryFn: () => api.get<{ data: User[]; total: number }>("/users"),
-  });
+  const { data, isLoading } = useListUsers();
 
-  const createMutation = useMutation({
-    mutationFn: (body: typeof form) => api.post("/users", body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast({ title: "Utilisateur cree" });
-      setShowModal(false);
-      resetForm();
-    },
-    onError: (err: any) => {
-      toast({ title: err.message, variant: "destructive" });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Partial<typeof form> }) =>
-      api.put(`/users/${id}`, body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast({ title: "Mis a jour" });
-      setShowModal(false);
-      setEditingUser(null);
-      resetForm();
-    },
-    onError: (err: any) => {
-      toast({ title: err.message, variant: "destructive" });
+  const createMutation = useCreateUser({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+        toast({ title: "Utilisateur cree" });
+        setShowModal(false);
+        resetForm();
+      },
+      onError: (err) => {
+        toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+      },
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => api.delete(`/users/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast({ title: "Utilisateur supprime" });
+  const updateMutation = useUpdateUser({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+        toast({ title: "Mis a jour" });
+        setShowModal(false);
+        setEditingUser(null);
+        resetForm();
+      },
+      onError: (err) => {
+        toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+      },
     },
-    onError: (err: any) => {
-      toast({ title: err.message, variant: "destructive" });
+  });
+
+  const deleteMutation = useDeleteUser({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+        toast({ title: "Utilisateur supprime" });
+      },
+      onError: (err) => {
+        toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+      },
     },
   });
 
@@ -98,7 +104,7 @@ export default function UsersPage() {
     setShowModal(true);
   };
 
-  const openEdit = (u: User) => {
+  const openEdit = (u: UserRow) => {
     setEditingUser(u);
     setForm({ name: u.name, email: u.email, phone: u.phone || "", role: u.role, password: "" });
     setShowModal(true);
@@ -107,11 +113,22 @@ export default function UsersPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (editingUser) {
-      const body: Partial<typeof form> = { name: form.name, email: form.email, phone: form.phone, role: form.role };
-      if (form.password) body.password = form.password;
-      updateMutation.mutate({ id: editingUser.id, body });
+      const data: { name?: string; email?: string; phone?: string; role?: UpdateUserBodyRole; password?: string } = {
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        role: form.role as UpdateUserBodyRole,
+      };
+      if (form.password) data.password = form.password;
+      updateMutation.mutate({ id: editingUser.id, data });
     } else {
-      createMutation.mutate(form);
+      createMutation.mutate({
+        email: form.email,
+        password: form.password,
+        name: form.name,
+        phone: form.phone || undefined,
+        role: form.role as CreateUserBodyRole,
+      });
     }
   };
 
@@ -177,7 +194,7 @@ export default function UsersPage() {
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`Supprimer ${u.name} ?`)) deleteMutation.mutate(u.id);
+                            if (confirm(`Supprimer ${u.name} ?`)) deleteMutation.mutate({ id: u.id });
                           }}
                           className="p-1.5 text-muted-foreground hover:text-destructive rounded"
                         >
@@ -199,7 +216,6 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {/* Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50" onClick={() => setShowModal(false)} />

@@ -34,7 +34,15 @@ app.use(
 
 app.use(
   cors({
-    origin: true,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const allowed =
+        origin.endsWith(".replit.dev") ||
+        origin.endsWith(".replit.app") ||
+        /^https?:\/\/localhost(:\d+)?$/.test(origin);
+      if (allowed) return callback(null, true);
+      return callback(new Error("CORS: origin not allowed"));
+    },
     credentials: true,
   }),
 );

@@ -1,17 +1,22 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { eq, and, count, not } from "drizzle-orm";
+import { usersTable, userRoleEnum } from "@workspace/db/schema";
+import { eq, and, count } from "drizzle-orm";
+import type { InferSelectModel } from "drizzle-orm";
+import type { SQL } from "drizzle-orm/sql";
 import {
   requireAuth,
   requireAdminOrAbove,
   requireSuperadmin,
 } from "../middleware/auth.js";
 
+type DbUser = InferSelectModel<typeof usersTable>;
+type UserRole = (typeof userRoleEnum.enumValues)[number];
+
 const router = Router();
 
-function sanitizeUser(u: any) {
+function sanitizeUser(u: DbUser) {
   return {
     id: u.id,
     email: u.email,
@@ -30,9 +35,10 @@ router.get("/users", requireSuperadmin, async (req, res) => {
     const limit = Math.min(100, parseInt(req.query.limit as string) || 20);
     const offset = (page - 1) * limit;
 
-    let conditions: any[] = [];
+    const conditions: SQL[] = [];
     if (req.query.role) {
-      conditions.push(eq(usersTable.role, req.query.role as any));
+      const role = req.query.role as UserRole;
+      conditions.push(eq(usersTable.role, role));
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -77,7 +83,13 @@ router.get("/users/technicians", requireAdminOrAbove, async (req, res) => {
 // Create user (superadmin only)
 router.post("/users", requireSuperadmin, async (req, res) => {
   try {
-    const { email, password, name, phone, role } = req.body;
+    const { email, password, name, phone, role } = req.body as {
+      email?: string;
+      password?: string;
+      name?: string;
+      phone?: string;
+      role?: UserRole;
+    };
     if (!email || !password || !name || !role) {
       res.status(400).json({ error: "Champs obligatoires manquants" });
       return;
@@ -130,8 +142,14 @@ router.get("/users/:id", requireSuperadmin, async (req, res) => {
 // Update user (superadmin only)
 router.put("/users/:id", requireSuperadmin, async (req, res) => {
   try {
-    const { email, name, phone, role, password } = req.body;
-    const updateData: any = {};
+    const { email, name, phone, role, password } = req.body as {
+      email?: string;
+      name?: string;
+      phone?: string;
+      role?: UserRole;
+      password?: string;
+    };
+    const updateData: Partial<Pick<DbUser, "email" | "name" | "phone" | "role" | "passwordHash">> = {};
     if (email !== undefined) updateData.email = email.toLowerCase();
     if (name !== undefined) updateData.name = name;
     if (phone !== undefined) updateData.phone = phone;
@@ -168,5 +186,7 @@ router.delete("/users/:id", requireSuperadmin, async (req, res) => {
     res.status(500).json({ error: "Erreur serveur" });
   }
 });
+
+void requireAuth;
 
 export default router;

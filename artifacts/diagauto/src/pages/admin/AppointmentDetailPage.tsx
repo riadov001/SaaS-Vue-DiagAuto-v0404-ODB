@@ -1,9 +1,16 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
+import {
+  useGetAppointment,
+  useUpdateAppointment,
+  useUpdateInterventionSheet,
+  analyzeObd,
+  getGetAppointmentQueryKey,
+} from "@workspace/api-client-react";
+import type { ObdAnalysisResponse } from "@workspace/api-client-react";
 import {
   formatPrice,
   formatDateTime,
@@ -15,8 +22,8 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AppointmentDetailPage() {
-  const params = useParams();
-  const id = (params as any).id;
+  const params = useParams<{ id: string }>();
+  const id = params.id;
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -24,45 +31,53 @@ export default function AppointmentDetailPage() {
 
   const [obdCodes, setObdCodes] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [aiResult, setAiResult] = useState<any>(null);
+  const [aiResult, setAiResult] = useState<ObdAnalysisResponse | null>(null);
 
-  const { data: appointment, isLoading } = useQuery({
-    queryKey: ["appointment", id],
-    queryFn: () => api.get<any>(`/appointments/${id}`),
-  });
+  const { data: appointment, isLoading } = useGetAppointment(id ?? "");
 
-  const updateMutation = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      api.put(`/appointments/${id}`, body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["appointment", id] });
-      toast({ title: "Mis a jour" });
+  const updateMutation = useUpdateAppointment({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getGetAppointmentQueryKey(id ?? "") });
+        toast({ title: "Mis a jour" });
+      },
+      onError: (err) => {
+        toast({ title: err instanceof Error ? err.message : "Erreur", variant: "destructive" });
+      },
     },
   });
 
-  const analyzeObd = async () => {
+  const sheetMutation = useUpdateInterventionSheet({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getGetAppointmentQueryKey(id ?? "") });
+      },
+    },
+  });
+
+  const runAnalyzeObd = async () => {
     if (!obdCodes || !appointment) return;
     setIsAnalyzing(true);
     try {
-      const result = await api.post<any>("/ai/analyze-obd", {
+      const result = await analyzeObd({
         obdCodes,
         vehicleMake: appointment.vehicleMake,
         vehicleModel: appointment.vehicleModel,
         vehicleYear: appointment.vehicleYear,
       });
       setAiResult(result);
-
-      // Update intervention sheet
       if (appointment.interventionSheet?.id) {
-        await api.put(`/intervention-sheets/${appointment.interventionSheet.id}`, {
-          obdCodes,
-          aiAnalysis: result.analysis,
-          recommendations: result.recommendations?.join("\n"),
+        sheetMutation.mutate({
+          id: appointment.interventionSheet.id,
+          data: {
+            obdCodes,
+            aiAnalysis: result.analysis,
+            recommendations: result.recommendations?.join("\n"),
+          },
         });
-        queryClient.invalidateQueries({ queryKey: ["appointment", id] });
       }
-    } catch (err: any) {
-      toast({ title: err.message, variant: "destructive" });
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Erreur analyse", variant: "destructive" });
     } finally {
       setIsAnalyzing(false);
     }
@@ -109,7 +124,6 @@ export default function AppointmentDetailPage() {
         </div>
 
         <div className="grid md:grid-cols-2 gap-4">
-          {/* Appointment info */}
           <div className="bg-card border border-border rounded-xl p-5">
             <h3 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">
               Informations
@@ -132,7 +146,6 @@ export default function AppointmentDetailPage() {
             </dl>
           </div>
 
-          {/* Customer info */}
           <div className="bg-card border border-border rounded-xl p-5">
             <h3 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">
               Client
@@ -153,7 +166,6 @@ export default function AppointmentDetailPage() {
           </div>
         </div>
 
-        {/* Status update */}
         <div className="bg-card border border-border rounded-xl p-5">
           <h3 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">
             Mise a jour du statut
@@ -162,7 +174,7 @@ export default function AppointmentDetailPage() {
             {["pending", "confirmed", "in_progress", "completed", "cancelled"].map((s) => (
               <button
                 key={s}
-                onClick={() => updateMutation.mutate({ status: s })}
+                onClick={() => updateMutation.mutate({ id: id ?? "", data: { status: s } })}
                 disabled={appointment.status === s}
                 className={cn(
                   "text-sm px-3 py-1.5 rounded-lg border transition-colors font-medium",
@@ -177,7 +189,6 @@ export default function AppointmentDetailPage() {
           </div>
         </div>
 
-        {/* OBD / AI analysis */}
         <div className="bg-card border border-border rounded-xl p-5">
           <h3 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">
             Diagnostic OBD & Analyse IA
@@ -194,13 +205,11 @@ export default function AppointmentDetailPage() {
                   className="flex-1 px-3 py-2 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 />
                 <button
-                  onClick={analyzeObd}
+                  onClick={runAnalyzeObd}
                   disabled={isAnalyzing || !obdCodes}
                   className="flex items-center gap-2 bg-primary text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
-                  {isAnalyzing ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : null}
+                  {isAnalyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                   Analyser
                 </button>
               </div>
@@ -212,19 +221,17 @@ export default function AppointmentDetailPage() {
                 <p className="text-sm text-foreground whitespace-pre-line">
                   {aiResult?.analysis || appointment.interventionSheet?.aiAnalysis}
                 </p>
-                {(aiResult?.severity || appointment.interventionSheet?.vehicleCondition) && (
+                {aiResult?.severity && (
                   <div className="mt-2">
                     <span className="text-xs font-medium text-muted-foreground">Severite : </span>
-                    <span className="text-xs font-semibold capitalize">
-                      {aiResult?.severity || "—"}
-                    </span>
+                    <span className="text-xs font-semibold capitalize">{aiResult.severity}</span>
                   </div>
                 )}
                 {aiResult?.recommendations && aiResult.recommendations.length > 0 && (
                   <div className="mt-3">
                     <p className="text-xs font-semibold text-muted-foreground mb-1">Recommandations :</p>
                     <ul className="list-disc pl-4 space-y-1">
-                      {aiResult.recommendations.map((r: string, i: number) => (
+                      {aiResult.recommendations.map((r, i) => (
                         <li key={i} className="text-xs text-foreground">{r}</li>
                       ))}
                     </ul>
@@ -235,17 +242,13 @@ export default function AppointmentDetailPage() {
           </div>
         </div>
 
-        {/* Invoice */}
         {appointment.invoice && (
           <div className="bg-card border border-border rounded-xl p-5">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
                 Facture
               </h3>
-              <Link
-                href={`/factures`}
-                className="text-sm text-primary hover:underline"
-              >
+              <Link href="/factures" className="text-sm text-primary hover:underline">
                 Voir les factures
               </Link>
             </div>
