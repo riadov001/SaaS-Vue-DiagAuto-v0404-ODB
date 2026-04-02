@@ -1,7 +1,15 @@
 // Stripe integration via Replit connector (connection:conn_stripe_01KN667HRK0E3QF28N2ZTVB5TD)
 import Stripe from "stripe";
+import type { StripeSync as StripeSyncType } from "stripe-replit-sync";
 
-let connectionSettings: any;
+interface ConnectionSettings {
+  settings: {
+    publishable: string;
+    secret: string;
+  };
+}
+
+let connectionSettings: ConnectionSettings | undefined;
 
 async function getCredentials() {
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
@@ -31,7 +39,7 @@ async function getCredentials() {
     },
   });
 
-  const data = await response.json();
+  const data = (await response.json()) as { items?: ConnectionSettings[] };
   connectionSettings = data.items?.[0];
 
   if (
@@ -52,7 +60,7 @@ async function getCredentials() {
 export async function getUncachableStripeClient() {
   const { secretKey } = await getCredentials();
   return new Stripe(secretKey, {
-    apiVersion: "2025-08-27.basil" as any,
+    apiVersion: "2025-11-17.clover",
   });
 }
 
@@ -67,9 +75,9 @@ export async function getStripeSecretKey() {
 }
 
 // StripeSync singleton for webhook processing
-let stripeSync: any = null;
+let stripeSync: StripeSyncType | null = null;
 
-export async function getStripeSync() {
+export async function getStripeSync(): Promise<StripeSyncType> {
   if (!stripeSync) {
     const { StripeSync } = await import("stripe-replit-sync");
     const secretKey = await getStripeSecretKey();

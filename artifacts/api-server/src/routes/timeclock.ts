@@ -148,7 +148,7 @@ router.get(
         .where(
           and(
             eq(timeclockEntriesTable.technicianId, technicianId),
-            eq(timeclockEntriesTable.appointmentId, req.params.appointmentId),
+            eq(timeclockEntriesTable.appointmentId, String(req.params["appointmentId"])),
           ),
         )
         .limit(1);

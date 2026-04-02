@@ -5,13 +5,19 @@ import {
   interventionSheetsTable,
   invoicesTable,
   usersTable,
+  obdConfigTable,
 } from "@workspace/db/schema";
-import { eq, desc, and, count, sql } from "drizzle-orm";
+import { eq, desc, and, count } from "drizzle-orm";
 import { requireAuth, requireAdminOrAbove } from "../middleware/auth.js";
+import { geocodeAddress } from "../lib/geocoding.js";
+import { calculatePrice, haversineDistanceKm } from "../lib/pricing.js";
+import { sendAppointmentConfirmation } from "../lib/emails.js";
 
 const router = Router();
 
-function sanitizeAppointment(a: any) {
+type AppointmentRow = typeof appointmentsTable.$inferSelect;
+
+function sanitizeAppointment(a: AppointmentRow) {
   return {
     id: a.id,
     customerId: a.customerId,
@@ -45,7 +51,7 @@ router.get("/appointments", requireAuth, async (req, res) => {
     const limit = Math.min(100, parseInt(req.query.limit as string) || 20);
     const offset = (page - 1) * limit;
 
-    let conditions: any[] = [];
+    const conditions = [];
 
     if (role === "customer") {
       conditions.push(eq(appointmentsTable.customerId, userId));
@@ -54,11 +60,14 @@ router.get("/appointments", requireAuth, async (req, res) => {
     }
 
     if (req.query.status) {
-      conditions.push(
-        eq(appointmentsTable.status, req.query.status as any),
-      );
+      const validStatuses = ["pending", "paid", "confirmed", "in_progress", "completed", "cancelled"] as const;
+      type Status = typeof validStatuses[number];
+      const status = req.query.status as string;
+      if (validStatuses.includes(status as Status)) {
+        conditions.push(eq(appointmentsTable.status, status as Status));
+      }
     }
-    if (req.query.technicianId) {
+    if (req.query.technicianId && role !== "technician") {
       conditions.push(
         eq(appointmentsTable.technicianId, req.query.technicianId as string),
       );
@@ -115,7 +124,7 @@ router.get("/appointments/my", requireAuth, async (req, res) => {
   }
 });
 
-// Create appointment (public)
+// Create appointment (public) — price is always calculated server-side
 router.post("/appointments", async (req, res) => {
   try {
     const {
@@ -129,7 +138,6 @@ router.post("/appointments", async (req, res) => {
       customerAddress,
       scheduledAt,
       notes,
-      priceEuroCents,
     } = req.body;
 
     if (
@@ -138,14 +146,36 @@ router.post("/appointments", async (req, res) => {
       !vehicleYear ||
       !customerName ||
       !customerEmail ||
-      !customerAddress ||
-      priceEuroCents === undefined
+      !customerAddress
     ) {
       res.status(400).json({ error: "Champs obligatoires manquants" });
       return;
     }
 
-    const customerId = req.session?.userId || null;
+    // Server-side price calculation — never trust client-provided price
+    const configs = await db.select().from(obdConfigTable).limit(1);
+    const config = configs[0];
+
+    const geoResult = await geocodeAddress(customerAddress as string);
+    let distanceKm = 0;
+    let customerLat: number | null = null;
+    let customerLng: number | null = null;
+
+    if (geoResult) {
+      customerLat = geoResult.lat;
+      customerLng = geoResult.lng;
+      if (config?.baseLat && config?.baseLng) {
+        distanceKm = haversineDistanceKm(
+          config.baseLat,
+          config.baseLng,
+          geoResult.lat,
+          geoResult.lng,
+        );
+      }
+    }
+
+    const priceBreakdown = calculatePrice(distanceKm);
+    const customerId = req.session?.userId ?? null;
 
     const [appointment] = await db
       .insert(appointmentsTable)
@@ -153,15 +183,18 @@ router.post("/appointments", async (req, res) => {
         customerId,
         vehicleMake,
         vehicleModel,
-        vehicleYear: parseInt(vehicleYear),
+        vehicleYear: parseInt(String(vehicleYear)),
         vehiclePlate,
         customerName,
-        customerEmail: customerEmail.toLowerCase(),
+        customerEmail: (customerEmail as string).toLowerCase(),
         customerPhone,
         customerAddress,
-        scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
+        customerLat,
+        customerLng,
+        distanceKm: Math.round(distanceKm * 10) / 10,
+        scheduledAt: scheduledAt ? new Date(scheduledAt as string) : null,
         notes,
-        priceEuroCents: parseInt(priceEuroCents),
+        priceEuroCents: priceBreakdown.totalCents,
         status: "pending",
       })
       .returning();
@@ -170,6 +203,19 @@ router.post("/appointments", async (req, res) => {
     await db.insert(interventionSheetsTable).values({
       appointmentId: appointment.id,
     });
+
+    // Send booking confirmation email (non-blocking)
+    sendAppointmentConfirmation({
+      customerName: appointment.customerName,
+      customerEmail: appointment.customerEmail,
+      vehicleMake: appointment.vehicleMake,
+      vehicleModel: appointment.vehicleModel,
+      vehicleYear: appointment.vehicleYear,
+      scheduledAt: appointment.scheduledAt,
+      appointmentId: appointment.id,
+      priceEuroCents: appointment.priceEuroCents,
+      customerAddress: appointment.customerAddress,
+    }).catch((err) => console.error("Failed to send booking confirmation:", err));
 
     res.status(201).json(sanitizeAppointment(appointment));
   } catch (err) {
@@ -181,7 +227,7 @@ router.post("/appointments", async (req, res) => {
 // Get appointment by ID
 router.get("/appointments/:id", requireAuth, async (req, res) => {
   try {
-    const { id } = req.params;
+    const id: string = String(req.params["id"]);
     const role = req.session.userRole;
     const userId = req.session.userId!;
 
@@ -198,6 +244,11 @@ router.get("/appointments/:id", requireAuth, async (req, res) => {
 
     // Customers can only see their own appointments
     if (role === "customer" && appointment.customerId !== userId) {
+      res.status(403).json({ error: "Accès refusé" });
+      return;
+    }
+    // Technicians can only see appointments assigned to them
+    if (role === "technician" && appointment.technicianId !== userId) {
       res.status(403).json({ error: "Accès refusé" });
       return;
     }
@@ -270,15 +321,16 @@ router.get("/appointments/:id", requireAuth, async (req, res) => {
 // Update appointment (admin/superadmin)
 router.put("/appointments/:id", requireAdminOrAbove, async (req, res) => {
   try {
-    const { id } = req.params;
+    const id: string = String(req.params["id"]);
     const { technicianId, status, scheduledAt, notes } = req.body;
 
-    const updateData: any = {};
-    if (technicianId !== undefined) updateData.technicianId = technicianId;
-    if (status !== undefined) updateData.status = status;
+    type UpdateData = Partial<Pick<AppointmentRow, "technicianId" | "status" | "scheduledAt" | "notes">>;
+    const updateData: UpdateData = {};
+    if (technicianId !== undefined) updateData.technicianId = technicianId as string | null;
+    if (status !== undefined) updateData.status = status as AppointmentRow["status"];
     if (scheduledAt !== undefined)
-      updateData.scheduledAt = scheduledAt ? new Date(scheduledAt) : null;
-    if (notes !== undefined) updateData.notes = notes;
+      updateData.scheduledAt = scheduledAt ? new Date(scheduledAt as string) : null;
+    if (notes !== undefined) updateData.notes = notes as string | null;
 
     const [updated] = await db
       .update(appointmentsTable)
@@ -301,7 +353,7 @@ router.put("/appointments/:id", requireAdminOrAbove, async (req, res) => {
 // Delete appointment (admin/superadmin)
 router.delete("/appointments/:id", requireAdminOrAbove, async (req, res) => {
   try {
-    const { id } = req.params;
+    const id: string = String(req.params["id"]);
     await db
       .delete(appointmentsTable)
       .where(eq(appointmentsTable.id, id));

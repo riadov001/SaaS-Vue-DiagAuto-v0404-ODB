@@ -24,8 +24,14 @@ export async function geocodeAddress(
       return null;
     }
 
-    const results = await response.json();
-    if (!results || results.length === 0) {
+    interface NominatimResult {
+      lat: string;
+      lon: string;
+      display_name: string;
+    }
+
+    const results = (await response.json()) as NominatimResult[];
+    if (!Array.isArray(results) || results.length === 0) {
       return null;
     }
 

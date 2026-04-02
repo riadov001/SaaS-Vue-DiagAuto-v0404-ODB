@@ -1,7 +1,14 @@
 // Resend integration via Replit connector (connection:conn_resend_01KN63ZWYMQKKCFG2XHGF7RTJ9)
 import { Resend } from "resend";
 
-let connectionSettings: any;
+interface ResendConnectionSettings {
+  settings: {
+    api_key: string;
+    from_email?: string;
+  };
+}
+
+let connectionSettings: ResendConnectionSettings | undefined;
 
 async function getCredentials() {
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
@@ -15,7 +22,7 @@ async function getCredentials() {
     throw new Error("X-Replit-Token not found for repl/depl");
   }
 
-  connectionSettings = await fetch(
+  const response = await fetch(
     "https://" +
       hostname +
       "/api/v2/connection?include_secrets=true&connector_names=resend",
@@ -25,17 +32,18 @@ async function getCredentials() {
         "X-Replit-Token": xReplitToken,
       },
     },
-  )
-    .then((res) => res.json())
-    .then((data) => data.items?.[0]);
+  );
+
+  const data = (await response.json()) as { items?: ResendConnectionSettings[] };
+  connectionSettings = data.items?.[0];
 
   if (!connectionSettings || !connectionSettings.settings.api_key) {
     throw new Error("Resend not connected");
   }
   return {
-    apiKey: connectionSettings.settings.api_key as string,
+    apiKey: connectionSettings.settings.api_key,
     fromEmail:
-      (connectionSettings.settings.from_email as string) ||
+      connectionSettings.settings.from_email ||
       "DiagAuto <noreply@diagauto.fr>",
   };
 }

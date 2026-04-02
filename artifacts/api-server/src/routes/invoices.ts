@@ -6,20 +6,27 @@ import { requireAuth, requireAdminOrAbove } from "../middleware/auth.js";
 
 const router = Router();
 
-// List invoices
+// List invoices — admin/superadmin only, or customer seeing their own
 router.get("/invoices", requireAuth, async (req, res) => {
   try {
     const role = req.session.userRole;
     const userId = req.session.userId!;
+
+    // Technicians have no access to financial records
+    if (role === "technician") {
+      res.status(403).json({ error: "Accès refusé" });
+      return;
+    }
+
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const limit = Math.min(100, parseInt(req.query.limit as string) || 20);
     const offset = (page - 1) * limit;
 
-    let conditions: any[] = [];
+    const conditions = [];
     if (role === "customer") {
       conditions.push(eq(invoicesTable.customerId, userId));
     }
-    if (req.query.customerId) {
+    if (req.query.customerId && role !== "customer") {
       conditions.push(eq(invoicesTable.customerId, req.query.customerId as string));
     }
 
@@ -48,16 +55,21 @@ router.get("/invoices", requireAuth, async (req, res) => {
   }
 });
 
-// Get invoice by ID
+// Get invoice by ID — admin/superadmin or the invoice's own customer
 router.get("/invoices/:id", requireAuth, async (req, res) => {
   try {
     const role = req.session.userRole;
     const userId = req.session.userId!;
 
+    if (role === "technician") {
+      res.status(403).json({ error: "Accès refusé" });
+      return;
+    }
+
     const [invoice] = await db
       .select()
       .from(invoicesTable)
-      .where(eq(invoicesTable.id, req.params.id))
+      .where(eq(invoicesTable.id, String(req.params["id"])))
       .limit(1);
 
     if (!invoice) {
@@ -77,16 +89,21 @@ router.get("/invoices/:id", requireAuth, async (req, res) => {
   }
 });
 
-// Get invoice PDF (HTML for frontend rendering)
+// Get invoice PDF (HTML for frontend rendering) — admin/superadmin or invoice owner
 router.get("/invoices/:id/pdf", requireAuth, async (req, res) => {
   try {
     const role = req.session.userRole;
     const userId = req.session.userId!;
 
+    if (role === "technician") {
+      res.status(403).json({ error: "Accès refusé" });
+      return;
+    }
+
     const [invoice] = await db
       .select()
       .from(invoicesTable)
-      .where(eq(invoicesTable.id, req.params.id))
+      .where(eq(invoicesTable.id, String(req.params["id"])))
       .limit(1);
 
     if (!invoice) {

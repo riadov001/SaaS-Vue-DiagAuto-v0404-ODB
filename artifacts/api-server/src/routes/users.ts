@@ -112,7 +112,7 @@ router.get("/users/:id", requireSuperadmin, async (req, res) => {
     const [user] = await db
       .select()
       .from(usersTable)
-      .where(eq(usersTable.id, req.params.id))
+      .where(eq(usersTable.id, String(req.params["id"])))
       .limit(1);
 
     if (!user) {
@@ -143,7 +143,7 @@ router.put("/users/:id", requireSuperadmin, async (req, res) => {
     const [updated] = await db
       .update(usersTable)
       .set(updateData)
-      .where(eq(usersTable.id, req.params.id))
+      .where(eq(usersTable.id, String(req.params["id"])))
       .returning();
 
     if (!updated) {
@@ -161,7 +161,7 @@ router.put("/users/:id", requireSuperadmin, async (req, res) => {
 // Delete user (superadmin only)
 router.delete("/users/:id", requireSuperadmin, async (req, res) => {
   try {
-    await db.delete(usersTable).where(eq(usersTable.id, req.params.id));
+    await db.delete(usersTable).where(eq(usersTable.id, String(req.params["id"])));
     res.json({ message: "Utilisateur supprimé" });
   } catch (err) {
     console.error(err);
