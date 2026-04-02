@@ -48,7 +48,42 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 - `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
 - `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
 
+## DiagAuto Platform
+
+DiagAuto is a French automotive OBD diagnostic appointment platform (PWA/web app). Key features:
+
+- **Public**: Home page, 4-step booking wizard (vehicle → address → contact → summary), price calculation (€29 base + €0.50/km over 20km via OpenStreetMap Nominatim), Stripe Checkout, email confirmation via Resend
+- **Auth**: Session-based (express-session + SESSION_SECRET). Roles: superadmin, admin, technician, customer
+- **Admin/Superadmin**: Dashboard (stats), Appointments list with inline status/technician update, Appointment detail with OBD AI analysis, Users CRUD, Invoices with PDF print, OBD device config
+- **Technician**: Route page (Leaflet map + appointment list for selected date, appointment status updates), Intervention sheet with AI OBD analysis
+- **Customer**: My appointments list
+- **AI**: GPT model via Replit AI proxy (AI_INTEGRATIONS_OPENAI_BASE_URL), French diagnostic analysis from OBD codes
+- **Payments**: Stripe Checkout one-time payment, webhook updates appointment status to "paid", auto-creates invoice, sends confirmation email
+- **Email**: Resend connector for booking confirmation emails
+
+### Seeds (dev)
+- superadmin: admin@diagauto.fr / Admin123! (role: superadmin)
+- technician: tech@diagauto.fr / Tech123! (role: technician)
+- 1 OBD config (Paris base: lat 48.8566, lng 2.3522)
+
+### Visual Identity
+- Navy sidebar: hsl(217 71% 16%)
+- Primary blue: hsl(213 88% 55%)
+- White background, Inter font
+- All UI in French, no emojis
+
 ## Packages
+
+### `artifacts/diagauto` (`@workspace/diagauto`)
+
+React + Vite + Tailwind frontend for DiagAuto.
+
+- Entry: `src/main.tsx` → `src/App.tsx`
+- Auth: `src/lib/auth.tsx` (AuthContext, useAuth hook)
+- API: `src/lib/api.ts` (apiRequest helper, api.get/post/put/delete)
+- Utils: `src/lib/utils.ts` (cn, formatPrice, formatDate, getStatusLabel/Color)
+- Pages: `src/pages/` — organized by role (admin/, technician/, customer/)
+- Layout: `src/components/layout/AppLayout.tsx` — navy sidebar, role-based nav
 
 ### `artifacts/api-server` (`@workspace/api-server`)
 

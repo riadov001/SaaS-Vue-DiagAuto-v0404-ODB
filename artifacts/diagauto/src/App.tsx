@@ -1,26 +1,69 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import NotFound from "@/pages/not-found";
+import HomePage from "@/pages/HomePage";
+import BookingPage from "@/pages/BookingPage";
+import LoginPage from "@/pages/LoginPage";
+import RegisterPage from "@/pages/RegisterPage";
+import PaymentSuccessPage from "@/pages/PaymentSuccessPage";
+import PaymentCancelPage from "@/pages/PaymentCancelPage";
+import DashboardPage from "@/pages/admin/DashboardPage";
+import AppointmentsPage from "@/pages/admin/AppointmentsPage";
+import AppointmentDetailPage from "@/pages/admin/AppointmentDetailPage";
+import UsersPage from "@/pages/admin/UsersPage";
+import InvoicesPage from "@/pages/admin/InvoicesPage";
+import OBDConfigPage from "@/pages/admin/OBDConfigPage";
+import TechnicianRoutePage from "@/pages/technician/RoutePage";
+import InterventionPage from "@/pages/technician/InterventionPage";
+import CustomerAppointmentsPage from "@/pages/customer/AppointmentsPage";
 
-const queryClient = new QueryClient();
-
-function Home() {
-  return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-gray-900">Replit Agent is building...</h1>
-        <p className="mt-2 text-sm text-gray-600">Your app will appear here once it's ready.</p>
-      </div>
-    </div>
-  );
-}
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 1000 * 60,
+    },
+  },
+});
 
 function Router() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/" component={HomePage} />
+      <Route path="/reserver" component={BookingPage} />
+      <Route path="/connexion" component={LoginPage} />
+      <Route path="/inscription" component={RegisterPage} />
+      <Route path="/paiement/succes" component={PaymentSuccessPage} />
+      <Route path="/paiement/annule" component={PaymentCancelPage} />
+
+      {/* Customer routes */}
+      <Route path="/mes-rendez-vous" component={CustomerAppointmentsPage} />
+
+      {/* Admin + Superadmin routes */}
+      <Route path="/tableau-de-bord" component={DashboardPage} />
+      <Route path="/rendez-vous" component={AppointmentsPage} />
+      <Route path="/rendez-vous/:id" component={AppointmentDetailPage} />
+      <Route path="/utilisateurs" component={UsersPage} />
+      <Route path="/factures" component={InvoicesPage} />
+      <Route path="/configuration-obd" component={OBDConfigPage} />
+
+      {/* Technician routes */}
+      <Route path="/ma-tournee" component={TechnicianRoutePage} />
+      <Route path="/intervention/:id" component={InterventionPage} />
+
       <Route component={NotFound} />
     </Switch>
   );
@@ -30,10 +73,12 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
+        <AuthProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

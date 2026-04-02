@@ -3,20 +3,43 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: DiagAuto API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: appointments
+    description: Appointment management
+  - name: payments
+    description: Payment operations
+  - name: users
+    description: User management
+  - name: invoices
+    description: Invoice management
+  - name: interventionSheets
+    description: Intervention sheet management
+  - name: obdConfig
+    description: OBD device configuration
+  - name: pricing
+    description: Distance-based pricing
+  - name: ai
+    description: AI-powered diagnosis
+  - name: dashboard
+    description: Dashboard statistics
+  - name: technician
+    description: Technician operations
+  - name: timeclock
+    description: Time tracking
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +47,710 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # AUTH
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new customer account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterBody"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # APPOINTMENTS
+  /appointments:
+    get:
+      operationId: listAppointments
+      tags: [appointments]
+      summary: List appointments (admin/superadmin sees all, customer sees own)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, paid, confirmed, in_progress, completed, cancelled]
+        - name: technicianId
+          in: query
+          schema:
+            type: string
+        - name: date
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of appointments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentListResponse"
+
+    post:
+      operationId: createAppointment
+      tags: [appointments]
+      summary: Create a new appointment (public)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAppointmentBody"
+      responses:
+        "201":
+          description: Appointment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+
+  /appointments/my:
+    get:
+      operationId: getMyAppointments
+      tags: [appointments]
+      summary: Get current customer's appointments
+      responses:
+        "200":
+          description: Customer appointments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentListResponse"
+
+  /appointments/{id}:
+    get:
+      operationId: getAppointment
+      tags: [appointments]
+      summary: Get appointment by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Appointment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    put:
+      operationId: updateAppointment
+      tags: [appointments]
+      summary: Update appointment (admin/superadmin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAppointmentBody"
+      responses:
+        "200":
+          description: Updated appointment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+
+    delete:
+      operationId: deleteAppointment
+      tags: [appointments]
+      summary: Delete appointment (admin/superadmin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # PAYMENTS
+  /payments/create-checkout:
+    post:
+      operationId: createCheckout
+      tags: [payments]
+      summary: Create Stripe checkout session for appointment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCheckoutBody"
+      responses:
+        "200":
+          description: Checkout URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutResponse"
+
+  /payments/stripe-key:
+    get:
+      operationId: getStripePublishableKey
+      tags: [payments]
+      summary: Get Stripe publishable key for frontend
+      responses:
+        "200":
+          description: Publishable key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StripeKeyResponse"
+
+  # USERS
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List all users (superadmin only)
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [superadmin, admin, technician, customer]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create user (superadmin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBody"
+      responses:
+        "201":
+          description: Created user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/technicians:
+    get:
+      operationId: listTechnicians
+      tags: [users]
+      summary: List technicians (admin/superadmin)
+      responses:
+        "200":
+          description: List of technicians
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user by ID (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+    put:
+      operationId: updateUser
+      tags: [users]
+      summary: Update user (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete user (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # INVOICES
+  /invoices:
+    get:
+      operationId: listInvoices
+      tags: [invoices]
+      summary: List invoices
+      parameters:
+        - name: customerId
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of invoices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceListResponse"
+
+  /invoices/{id}:
+    get:
+      operationId: getInvoice
+      tags: [invoices]
+      summary: Get invoice by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+
+  /invoices/{id}/pdf:
+    get:
+      operationId: getInvoicePdf
+      tags: [invoices]
+      summary: Generate/download invoice PDF
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invoice PDF data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoicePdfResponse"
+
+  # INTERVENTION SHEETS
+  /intervention-sheets:
+    get:
+      operationId: listInterventionSheets
+      tags: [interventionSheets]
+      summary: List intervention sheets
+      parameters:
+        - name: technicianId
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of intervention sheets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterventionSheetListResponse"
+
+  /intervention-sheets/{id}:
+    get:
+      operationId: getInterventionSheet
+      tags: [interventionSheets]
+      summary: Get intervention sheet by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Intervention sheet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterventionSheet"
+
+    put:
+      operationId: updateInterventionSheet
+      tags: [interventionSheets]
+      summary: Update intervention sheet (technician fills in results)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInterventionSheetBody"
+      responses:
+        "200":
+          description: Updated intervention sheet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterventionSheet"
+
+  # OBD CONFIG
+  /obd-config:
+    get:
+      operationId: getObdConfig
+      tags: [obdConfig]
+      summary: Get OBD device configuration (superadmin only)
+      responses:
+        "200":
+          description: OBD config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObdConfig"
+
+    put:
+      operationId: updateObdConfig
+      tags: [obdConfig]
+      summary: Update OBD device configuration (superadmin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateObdConfigBody"
+      responses:
+        "200":
+          description: Updated OBD config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObdConfig"
+
+  # PRICING
+  /pricing/calculate:
+    post:
+      operationId: calculatePrice
+      tags: [pricing]
+      summary: Calculate appointment price based on customer address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalculatePriceBody"
+      responses:
+        "200":
+          description: Price calculation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceCalculationResponse"
+
+  # AI DIAGNOSIS
+  /ai/analyze-obd:
+    post:
+      operationId: analyzeObd
+      tags: [ai]
+      summary: AI analysis of OBD diagnostic codes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeObdBody"
+      responses:
+        "200":
+          description: AI analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObdAnalysisResponse"
+
+  # DASHBOARD
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard statistics (admin/superadmin)
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/recent-appointments:
+    get:
+      operationId: getRecentAppointments
+      tags: [dashboard]
+      summary: Get recent appointments for dashboard
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Recent appointments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentListResponse"
+
+  # TECHNICIAN
+  /technician/route:
+    get:
+      operationId: getTechnicianRoute
+      tags: [technician]
+      summary: Get today's optimized appointment route for technician
+      responses:
+        "200":
+          description: Today's route
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicianRouteResponse"
+
+  /technician/appointments:
+    get:
+      operationId: getTechnicianAppointments
+      tags: [technician]
+      summary: Get today's appointments for current technician
+      responses:
+        "200":
+          description: Today's appointments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentListResponse"
+
+  # TIMECLOCK
+  /timeclock/clock-in:
+    post:
+      operationId: clockIn
+      tags: [timeclock]
+      summary: Clock in for an appointment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClockInBody"
+      responses:
+        "200":
+          description: Clocked in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeclockEntry"
+
+  /timeclock/clock-out:
+    post:
+      operationId: clockOut
+      tags: [timeclock]
+      summary: Clock out from an appointment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClockOutBody"
+      responses:
+        "200":
+          description: Clocked out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeclockEntry"
+
+  /timeclock/status/{appointmentId}:
+    get:
+      operationId: getTimeclockStatus
+      tags: [timeclock]
+      summary: Get timeclock status for an appointment
+      parameters:
+        - name: appointmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Timeclock status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeclockEntry"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +758,600 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required: [error]
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+
+    # AUTH SCHEMAS
+    RegisterBody:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+        name:
+          type: string
+        phone:
+          type: string
+      required: [email, password, name]
+
+    LoginBody:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+      required: [email, password]
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        message:
+          type: string
+      required: [user]
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        role:
+          type: string
+          enum: [superadmin, admin, technician, customer]
+        stripeCustomerId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, email, name, role, createdAt]
+
+    UserListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    CreateUserBody:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+        name:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [superadmin, admin, technician, customer]
+      required: [email, password, name, role]
+
+    UpdateUserBody:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [superadmin, admin, technician, customer]
+        password:
+          type: string
+          minLength: 6
+
+    # APPOINTMENT SCHEMAS
+    Appointment:
+      type: object
+      properties:
+        id:
+          type: string
+        customerId:
+          type: string
+          nullable: true
+        technicianId:
+          type: string
+          nullable: true
+        vehicleMake:
+          type: string
+        vehicleModel:
+          type: string
+        vehicleYear:
+          type: integer
+        vehiclePlate:
+          type: string
+          nullable: true
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+        customerPhone:
+          type: string
+          nullable: true
+        customerAddress:
+          type: string
+        customerLat:
+          type: number
+          nullable: true
+        customerLng:
+          type: number
+          nullable: true
+        distanceKm:
+          type: number
+          nullable: true
+        priceEuroCents:
+          type: integer
+        status:
+          type: string
+          enum: [pending, paid, confirmed, in_progress, completed, cancelled]
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        stripePaymentIntentId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, vehicleMake, vehicleModel, vehicleYear, customerName, customerEmail, customerAddress, priceEuroCents, status, createdAt]
+
+    AppointmentDetail:
+      allOf:
+        - $ref: "#/components/schemas/Appointment"
+        - type: object
+          properties:
+            customer:
+              $ref: "#/components/schemas/User"
+              nullable: true
+            technician:
+              $ref: "#/components/schemas/User"
+              nullable: true
+            interventionSheet:
+              $ref: "#/components/schemas/InterventionSheet"
+              nullable: true
+            invoice:
+              $ref: "#/components/schemas/Invoice"
+              nullable: true
+
+    AppointmentListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Appointment"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    CreateAppointmentBody:
+      type: object
+      properties:
+        vehicleMake:
+          type: string
+        vehicleModel:
+          type: string
+        vehicleYear:
+          type: integer
+        vehiclePlate:
+          type: string
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+          format: email
+        customerPhone:
+          type: string
+        customerAddress:
+          type: string
+        scheduledAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+        priceEuroCents:
+          type: integer
+      required: [vehicleMake, vehicleModel, vehicleYear, customerName, customerEmail, customerAddress, priceEuroCents]
+
+    UpdateAppointmentBody:
+      type: object
+      properties:
+        technicianId:
+          type: string
+        status:
+          type: string
+          enum: [pending, paid, confirmed, in_progress, completed, cancelled]
+        scheduledAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+
+    # PAYMENT SCHEMAS
+    CreateCheckoutBody:
+      type: object
+      properties:
+        appointmentId:
+          type: string
+      required: [appointmentId]
+
+    CheckoutResponse:
+      type: object
+      properties:
+        url:
+          type: string
+        sessionId:
+          type: string
+      required: [url, sessionId]
+
+    StripeKeyResponse:
+      type: object
+      properties:
+        publishableKey:
+          type: string
+      required: [publishableKey]
+
+    # INVOICE SCHEMAS
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: string
+        appointmentId:
+          type: string
+        customerId:
+          type: string
+          nullable: true
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+        vehicleMake:
+          type: string
+        vehicleModel:
+          type: string
+        vehicleYear:
+          type: integer
+        amountCents:
+          type: integer
+        issuedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, appointmentId, customerName, customerEmail, vehicleMake, vehicleModel, vehicleYear, amountCents, issuedAt, createdAt]
+
+    InvoiceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invoice"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    InvoicePdfResponse:
+      type: object
+      properties:
+        html:
+          type: string
+        invoice:
+          $ref: "#/components/schemas/Invoice"
+      required: [html, invoice]
+
+    # INTERVENTION SHEET SCHEMAS
+    InterventionSheet:
+      type: object
+      properties:
+        id:
+          type: string
+        appointmentId:
+          type: string
+        obdCodes:
+          type: string
+          nullable: true
+        aiAnalysis:
+          type: string
+          nullable: true
+        technicianNotes:
+          type: string
+          nullable: true
+        vehicleCondition:
+          type: string
+          nullable: true
+        recommendations:
+          type: string
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, appointmentId, createdAt]
+
+    InterventionSheetListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterventionSheet"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    UpdateInterventionSheetBody:
+      type: object
+      properties:
+        obdCodes:
+          type: string
+        technicianNotes:
+          type: string
+        vehicleCondition:
+          type: string
+        recommendations:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+
+    # OBD CONFIG SCHEMAS
+    ObdConfig:
+      type: object
+      properties:
+        id:
+          type: string
+        cableName:
+          type: string
+        cableModel:
+          type: string
+        adapterType:
+          type: string
+        baseLat:
+          type: number
+          nullable: true
+        baseLng:
+          type: number
+          nullable: true
+        baseAddress:
+          type: string
+          nullable: true
+        settings:
+          type: object
+          additionalProperties: true
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, cableName, cableModel, adapterType, updatedAt]
+
+    UpdateObdConfigBody:
+      type: object
+      properties:
+        cableName:
+          type: string
+        cableModel:
+          type: string
+        adapterType:
+          type: string
+        baseLat:
+          type: number
+        baseLng:
+          type: number
+        baseAddress:
+          type: string
+        settings:
+          type: object
+          additionalProperties: true
+
+    # PRICING SCHEMAS
+    CalculatePriceBody:
+      type: object
+      properties:
+        customerAddress:
+          type: string
+      required: [customerAddress]
+
+    PriceCalculationResponse:
+      type: object
+      properties:
+        priceEuroCents:
+          type: integer
+        distanceKm:
+          type: number
+        customerLat:
+          type: number
+          nullable: true
+        customerLng:
+          type: number
+          nullable: true
+        breakdown:
+          type: object
+          properties:
+            baseFeeCents:
+              type: integer
+            distanceFeeCents:
+              type: integer
+            totalCents:
+              type: integer
+          required: [baseFeeCents, distanceFeeCents, totalCents]
+      required: [priceEuroCents, distanceKm, breakdown]
+
+    # AI SCHEMAS
+    AnalyzeObdBody:
+      type: object
+      properties:
+        obdCodes:
+          type: string
+        vehicleMake:
+          type: string
+        vehicleModel:
+          type: string
+        vehicleYear:
+          type: integer
+        mileage:
+          type: integer
+      required: [obdCodes, vehicleMake, vehicleModel, vehicleYear]
+
+    ObdAnalysisResponse:
+      type: object
+      properties:
+        analysis:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        recommendations:
+          type: array
+          items:
+            type: string
+        estimatedRepairCost:
+          type: string
+          nullable: true
+      required: [analysis, severity, recommendations]
+
+    # DASHBOARD SCHEMAS
+    DashboardStats:
+      type: object
+      properties:
+        totalAppointments:
+          type: integer
+        pendingAppointments:
+          type: integer
+        confirmedAppointments:
+          type: integer
+        completedAppointments:
+          type: integer
+        cancelledAppointments:
+          type: integer
+        revenueThisMonthCents:
+          type: integer
+        totalRevenueCents:
+          type: integer
+        totalCustomers:
+          type: integer
+        activeTechnicians:
+          type: integer
+      required: [totalAppointments, pendingAppointments, confirmedAppointments, completedAppointments, cancelledAppointments, revenueThisMonthCents, totalRevenueCents, totalCustomers, activeTechnicians]
+
+    # TECHNICIAN SCHEMAS
+    TechnicianRouteResponse:
+      type: object
+      properties:
+        appointments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppointmentWithCoords"
+        totalDistanceKm:
+          type: number
+      required: [appointments, totalDistanceKm]
+
+    AppointmentWithCoords:
+      allOf:
+        - $ref: "#/components/schemas/Appointment"
+        - type: object
+          properties:
+            order:
+              type: integer
+          required: [order]
+
+    # TIMECLOCK SCHEMAS
+    ClockInBody:
+      type: object
+      properties:
+        appointmentId:
+          type: string
+      required: [appointmentId]
+
+    ClockOutBody:
+      type: object
+      properties:
+        appointmentId:
+          type: string
+      required: [appointmentId]
+
+    TimeclockEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        technicianId:
+          type: string
+        appointmentId:
+          type: string
+        clockedInAt:
+          type: string
+          format: date-time
+          nullable: true
+        clockedOutAt:
+          type: string
+          format: date-time
+          nullable: true
+        durationMinutes:
+          type: integer
+          nullable: true
+      required: [id, technicianId, appointmentId]
