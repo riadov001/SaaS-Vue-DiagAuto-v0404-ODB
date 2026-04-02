@@ -6,7 +6,6 @@ import { eq, and, count } from "drizzle-orm";
 import type { InferSelectModel } from "drizzle-orm";
 import type { SQL } from "drizzle-orm/sql";
 import {
-  requireAuth,
   requireAdminOrAbove,
   requireSuperadmin,
 } from "../middleware/auth.js";
@@ -186,7 +185,5 @@ router.delete("/users/:id", requireSuperadmin, async (req, res) => {
     res.status(500).json({ error: "Erreur serveur" });
   }
 });
-
-void requireAuth;
 
 export default router;

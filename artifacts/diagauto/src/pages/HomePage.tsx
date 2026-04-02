@@ -1,10 +1,13 @@
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { LogoLight } from "@/components/Logo";
-import { CheckCircle, MapPin, Shield } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { CheckCircle, MapPin, Shield, Zap, ArrowRight, Menu, X } from "lucide-react";
+import { useState } from "react";
 
 export default function HomePage() {
   const { user } = useAuth();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const dashboardHref = user
     ? user.role === "technician"
@@ -15,17 +18,23 @@ export default function HomePage() {
     : null;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card sticky top-0 z-50">
+    <div className="min-h-screen bg-background relative overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#CE1126]/8 rounded-full blur-[120px]" />
+        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-[#F5A623]/6 rounded-full blur-[100px]" />
+      </div>
+
+      <header className="glass sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/">
             <LogoLight />
           </Link>
-          <nav className="flex items-center gap-3">
+
+          <nav className="hidden md:flex items-center gap-2">
             {dashboardHref ? (
               <Link
                 href={dashboardHref}
-                className="text-sm font-medium text-muted-foreground hover:text-foreground"
+                className="text-sm font-medium text-muted-foreground hover:text-foreground px-3 py-2 rounded-lg transition-colors"
               >
                 Mon espace
               </Link>
@@ -33,40 +42,89 @@ export default function HomePage() {
               <>
                 <Link
                   href="/connexion"
-                  className="text-sm font-medium text-muted-foreground hover:text-foreground"
+                  className="text-sm font-medium text-muted-foreground hover:text-foreground px-3 py-2 rounded-lg transition-colors"
                 >
                   Connexion
                 </Link>
                 <Link
                   href="/inscription"
-                  className="text-sm font-medium text-muted-foreground hover:text-foreground"
+                  className="text-sm font-medium text-muted-foreground hover:text-foreground px-3 py-2 rounded-lg transition-colors"
                 >
-                  Créer un compte
+                  Inscription
+                </Link>
+              </>
+            )}
+            <ThemeToggle />
+            <Link
+              href="/reserver"
+              className="btn-gradient text-sm px-5 py-2.5 rounded-xl ml-1"
+            >
+              Analyser mon vehicule
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle />
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2 text-muted-foreground hover:text-foreground"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {mobileMenuOpen && (
+          <div className="md:hidden glass border-t border-border/50 px-4 pb-4 space-y-2">
+            {dashboardHref ? (
+              <Link
+                href={dashboardHref}
+                onClick={() => setMobileMenuOpen(false)}
+                className="block text-sm font-medium text-foreground py-2.5"
+              >
+                Mon espace
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/connexion"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-sm font-medium text-foreground py-2.5"
+                >
+                  Connexion
+                </Link>
+                <Link
+                  href="/inscription"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-sm font-medium text-foreground py-2.5"
+                >
+                  Inscription
                 </Link>
               </>
             )}
             <Link
               href="/reserver"
-              className="bg-primary text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block btn-gradient text-sm px-5 py-3 rounded-xl text-center"
             >
               Analyser mon vehicule
             </Link>
-          </nav>
-        </div>
+          </div>
+        )}
       </header>
 
-      <section className="bg-gradient-to-b from-card to-background py-20 px-4">
+      <section className="relative py-20 md:py-32 px-4">
         <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 bg-primary/10 text-primary text-sm font-medium px-4 py-1.5 rounded-full mb-6">
-            <Shield className="w-3.5 h-3.5" />
-            Diagnostics IA
+          <div className="inline-flex items-center gap-2 glass text-sm font-medium px-4 py-2 rounded-full mb-8">
+            <Zap className="w-3.5 h-3.5 text-[#F5A623]" />
+            <span className="text-gradient font-semibold">Diagnostics IA</span>
           </div>
-          <h1 className="text-4xl md:text-5xl font-bold text-foreground leading-tight mb-6">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black leading-tight mb-6 tracking-tight">
             Diagnostics automobiles
             <br />
-            <span className="text-primary">nouvelle generation</span>
+            <span className="text-gradient">nouvelle generation</span>
           </h1>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8">
+          <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
             Analysez votre vehicule en quelques secondes grace a notre
             moteur d'intelligence artificielle. Nos techniciens certifies
             se deplacent a votre domicile avec un equipement OBD professionnel.
@@ -74,34 +132,35 @@ export default function HomePage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
               href="/reserver"
-              className="bg-primary text-white text-base font-semibold px-8 py-3.5 rounded-xl hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20"
+              className="btn-gradient text-base font-bold px-8 py-4 rounded-2xl inline-flex items-center justify-center gap-2"
             >
               Analyser mon vehicule
+              <ArrowRight className="w-4 h-4" />
             </Link>
             <a
               href="#comment-ca-marche"
-              className="border border-border text-foreground text-base font-semibold px-8 py-3.5 rounded-xl hover:bg-muted transition-colors"
+              className="glass text-foreground text-base font-semibold px-8 py-4 rounded-2xl hover:bg-white/10 transition-all text-center"
             >
               Comment ca marche
             </a>
           </div>
-          <p className="text-sm text-muted-foreground mt-4">
+          <p className="text-sm text-muted-foreground mt-6">
             A partir de 29 € TTC · Deplacement inclus jusqu'a 20 km
           </p>
         </div>
       </section>
 
-      <section className="py-16 px-4 bg-card" id="comment-ca-marche">
+      <section className="relative py-20 px-4" id="comment-ca-marche">
         <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-foreground mb-4">
-              Comment ca marche
+          <div className="text-center mb-14">
+            <h2 className="text-3xl md:text-4xl font-bold mb-4">
+              Comment ca <span className="text-gradient">marche</span>
             </h2>
             <p className="text-muted-foreground max-w-xl mx-auto">
               Un service simple, rapide et transparent en 3 etapes
             </p>
           </div>
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-3 gap-6">
             {[
               {
                 step: "1",
@@ -124,15 +183,15 @@ export default function HomePage() {
             ].map(({ step, title, desc, icon: Icon }) => (
               <div
                 key={step}
-                className="relative bg-background border border-border rounded-2xl p-6"
+                className="glass rounded-2xl p-6 group hover:glow-red transition-all duration-300"
               >
-                <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                  <Icon className="w-5 h-5 text-primary" />
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#CE1126]/20 to-[#F5A623]/20 flex items-center justify-center mb-5">
+                  <Icon className="w-5 h-5 text-[#CE1126]" />
                 </div>
-                <div className="absolute top-4 right-4 text-4xl font-bold text-muted/30">
+                <div className="absolute top-4 right-6 text-5xl font-black text-foreground/5">
                   {step}
                 </div>
-                <h3 className="font-semibold text-lg text-foreground mb-2">
+                <h3 className="font-bold text-lg mb-2">
                   {title}
                 </h3>
                 <p className="text-muted-foreground text-sm leading-relaxed">
@@ -144,16 +203,16 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="py-16 px-4 bg-muted">
+      <section className="relative py-20 px-4">
         <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl font-bold text-foreground mb-4">Tarifs transparents</h2>
-          <p className="text-muted-foreground mb-10">
+          <h2 className="text-3xl md:text-4xl font-bold mb-4">Tarifs <span className="text-gradient">transparents</span></h2>
+          <p className="text-muted-foreground mb-12">
             Pas de surprise, le prix est calcule avant votre paiement
           </p>
-          <div className="bg-card border border-border rounded-2xl p-8 max-w-sm mx-auto shadow-sm">
-            <div className="text-4xl font-bold text-foreground mb-1">29 €</div>
-            <div className="text-muted-foreground text-sm mb-4">Forfait de base</div>
-            <ul className="text-sm text-left space-y-2 mb-6">
+          <div className="glass rounded-3xl p-8 md:p-10 max-w-sm mx-auto glow-gold">
+            <div className="text-5xl font-black text-gradient mb-1">29 €</div>
+            <div className="text-muted-foreground text-sm mb-6">Forfait de base</div>
+            <ul className="text-sm text-left space-y-3 mb-6">
               {[
                 "Deplacement inclus jusqu'a 20 km",
                 "Diagnostic OBD complet",
@@ -161,9 +220,11 @@ export default function HomePage() {
                 "Rapport detaille",
                 "Facture electronique",
               ].map((item) => (
-                <li key={item} className="flex items-center gap-2">
-                  <CheckCircle className="w-4 h-4 text-primary flex-shrink-0" />
-                  <span className="text-muted-foreground">{item}</span>
+                <li key={item} className="flex items-center gap-3">
+                  <div className="w-5 h-5 rounded-full bg-gradient-to-br from-[#CE1126] to-[#F5A623] flex items-center justify-center flex-shrink-0">
+                    <CheckCircle className="w-3 h-3 text-white" />
+                  </div>
+                  <span className="text-foreground/80">{item}</span>
                 </li>
               ))}
             </ul>
@@ -174,34 +235,43 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="py-16 px-4 bg-primary">
-        <div className="max-w-2xl mx-auto text-center">
-          <h2 className="text-3xl font-bold text-white mb-4">
-            Pret a diagnostiquer votre vehicule ?
-          </h2>
-          <p className="text-white/80 mb-8">
-            Prenez rendez-vous en moins de 2 minutes
-          </p>
-          <Link
-            href="/reserver"
-            className="bg-white text-primary text-base font-semibold px-8 py-3.5 rounded-xl hover:bg-white/90 transition-colors inline-block"
-          >
-            Analyser mon vehicule
-          </Link>
+      <section className="relative py-20 px-4">
+        <div className="max-w-3xl mx-auto">
+          <div className="rounded-3xl p-8 md:p-12 text-center bg-gradient-to-br from-[#CE1126] to-[#F5A623] relative overflow-hidden">
+            <div className="absolute inset-0 opacity-10">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full blur-[80px]" />
+              <div className="absolute bottom-0 left-0 w-48 h-48 bg-white rounded-full blur-[60px]" />
+            </div>
+            <div className="relative">
+              <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
+                Pret a diagnostiquer votre vehicule ?
+              </h2>
+              <p className="text-white/80 mb-8 text-lg">
+                Prenez rendez-vous en moins de 2 minutes
+              </p>
+              <Link
+                href="/reserver"
+                className="bg-white text-[#CE1126] text-base font-bold px-8 py-4 rounded-2xl hover:bg-white/90 transition-all inline-flex items-center gap-2 shadow-lg"
+              >
+                Analyser mon vehicule
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
-      <footer className="py-8 px-4 border-t border-border bg-card">
+      <footer className="relative py-8 px-4 border-t border-border/50">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <LogoLight size="sm" />
           <p className="text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} DiagAuto. Tous droits reserves.
           </p>
           <div className="flex gap-6">
-            <Link href="/connexion" className="text-sm text-muted-foreground hover:text-foreground">
+            <Link href="/connexion" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
               Connexion
             </Link>
-            <Link href="/inscription" className="text-sm text-muted-foreground hover:text-foreground">
+            <Link href="/inscription" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
               Inscription
             </Link>
           </div>

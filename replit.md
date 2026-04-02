@@ -67,10 +67,14 @@ DiagAuto is a French automotive OBD diagnostic appointment platform (PWA/web app
 - 1 OBD config (Paris base: lat 48.8566, lng 2.3522)
 
 ### Visual Identity
-- Navy sidebar: hsl(217 71% 16%)
-- Primary blue: hsl(213 88% 55%)
-- White background, Inter font
+- Dark mode default with light mode toggle (ThemeProvider + useTheme hook)
+- Futuristic SaaS design: glassmorphism cards, red-to-gold gradient buttons, glow effects
+- Primary red: #CE1126, Secondary gold: #F5A623
+- Dark sidebar: #0a0a0a, Background dark: hsl(0 0% 4%)
+- Exo 2 font, JetBrains Mono for code
+- CSS utilities: .glass, .btn-gradient, .text-gradient, .glow-red, .glow-gold
 - All UI in French, no emojis
+- Fully mobile responsive with hamburger menu
 
 ## Packages
 

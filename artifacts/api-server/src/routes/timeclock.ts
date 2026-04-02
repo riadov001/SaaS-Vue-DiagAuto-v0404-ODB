@@ -21,7 +21,22 @@ router.post(
         return;
       }
 
-      // Check if already clocked in
+      const [appointment] = await db
+        .select()
+        .from(appointmentsTable)
+        .where(eq(appointmentsTable.id, appointmentId))
+        .limit(1);
+
+      if (!appointment) {
+        res.status(404).json({ error: "Rendez-vous non trouvé" });
+        return;
+      }
+
+      if (appointment.technicianId && appointment.technicianId !== technicianId) {
+        res.status(403).json({ error: "Ce rendez-vous n'est pas assigné à ce technicien" });
+        return;
+      }
+
       const existing = await db
         .select()
         .from(timeclockEntriesTable)
@@ -87,6 +102,22 @@ router.post(
 
       if (!appointmentId) {
         res.status(400).json({ error: "appointmentId requis" });
+        return;
+      }
+
+      const [appointment] = await db
+        .select()
+        .from(appointmentsTable)
+        .where(eq(appointmentsTable.id, appointmentId))
+        .limit(1);
+
+      if (!appointment) {
+        res.status(404).json({ error: "Rendez-vous non trouvé" });
+        return;
+      }
+
+      if (appointment.technicianId && appointment.technicianId !== technicianId) {
+        res.status(403).json({ error: "Ce rendez-vous n'est pas assigné à ce technicien" });
         return;
       }
 

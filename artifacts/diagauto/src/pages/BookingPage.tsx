@@ -8,6 +8,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatPrice } from "@/lib/utils";
 import { LogoLight } from "@/components/Logo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { MapPin, Car, User, Loader2, CheckCircle } from "lucide-react";
 
 interface PriceResult {
@@ -128,36 +129,46 @@ export default function BookingPage() {
     { id: "vehicle", label: "Vehicule" },
     { id: "address", label: "Adresse" },
     { id: "contact", label: "Contact" },
-    { id: "summary", label: "Recapitulatif" },
+    { id: "summary", label: "Resume" },
   ];
 
   const currentStepIndex = steps.findIndex((s) => s.id === step);
 
+  const inputClass = "w-full px-3 py-2.5 bg-background/50 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#CE1126]/50 focus:border-[#CE1126]/50 transition-all";
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-card to-background">
-      <header className="border-b border-border bg-card sticky top-0 z-10">
+    <div className="min-h-screen bg-background relative overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="absolute top-1/4 left-1/3 w-72 h-72 bg-[#CE1126]/6 rounded-full blur-[100px]" />
+        <div className="absolute bottom-1/3 right-1/4 w-56 h-56 bg-[#F5A623]/5 rounded-full blur-[80px]" />
+      </div>
+
+      <header className="glass sticky top-0 z-10 border-b border-border/50">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
             <LogoLight />
           </Link>
-          <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
-            Retour
-          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link href="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+              Retour
+            </Link>
+          </div>
         </div>
       </header>
 
-      <div className="max-w-2xl mx-auto px-4 py-8">
+      <div className="max-w-2xl mx-auto px-4 py-8 relative z-10">
         <div className="flex items-center justify-between mb-8">
           {steps.map((s, i) => (
-            <div key={s.id} className="flex items-center">
+            <div key={s.id} className="flex items-center flex-1">
               <div className="flex flex-col items-center">
                 <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-colors ${
+                  className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
                     i < currentStepIndex
-                      ? "bg-primary text-white"
+                      ? "btn-gradient"
                       : i === currentStepIndex
-                        ? "bg-primary text-white ring-4 ring-primary/20"
-                        : "bg-muted text-muted-foreground"
+                        ? "btn-gradient ring-4 ring-[#CE1126]/20"
+                        : "glass text-muted-foreground"
                   }`}
                 >
                   {i < currentStepIndex ? (
@@ -166,14 +177,14 @@ export default function BookingPage() {
                     i + 1
                   )}
                 </div>
-                <span className="text-xs mt-1 text-muted-foreground hidden sm:block">
+                <span className="text-xs mt-1.5 text-muted-foreground hidden sm:block">
                   {s.label}
                 </span>
               </div>
               {i < steps.length - 1 && (
                 <div
-                  className={`h-0.5 flex-1 mx-2 transition-colors ${
-                    i < currentStepIndex ? "bg-primary" : "bg-muted"
+                  className={`h-0.5 flex-1 mx-2 rounded transition-colors ${
+                    i < currentStepIndex ? "bg-gradient-to-r from-[#CE1126] to-[#F5A623]" : "bg-border"
                   }`}
                 />
               )}
@@ -181,14 +192,16 @@ export default function BookingPage() {
           ))}
         </div>
 
-        <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
+        <div className="glass rounded-2xl p-6">
           {step === "vehicle" && (
             <form onSubmit={handleVehicleSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
-                <Car className="w-5 h-5 text-primary" />
-                <h2 className="text-lg font-semibold">Informations du vehicule</h2>
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#CE1126]/20 to-[#F5A623]/20 flex items-center justify-center">
+                  <Car className="w-5 h-5 text-[#CE1126]" />
+                </div>
+                <h2 className="text-lg font-bold">Informations du vehicule</h2>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Marque *</label>
                   <input
@@ -197,7 +210,7 @@ export default function BookingPage() {
                     onChange={(e) => setVehicleForm({ ...vehicleForm, make: e.target.value })}
                     required
                     placeholder="Renault, Peugeot..."
-                    className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className={inputClass}
                   />
                 </div>
                 <div>
@@ -208,7 +221,7 @@ export default function BookingPage() {
                     onChange={(e) => setVehicleForm({ ...vehicleForm, model: e.target.value })}
                     required
                     placeholder="Clio, 308..."
-                    className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className={inputClass}
                   />
                 </div>
                 <div>
@@ -220,7 +233,7 @@ export default function BookingPage() {
                     required
                     min={1990}
                     max={new Date().getFullYear()}
-                    className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className={inputClass}
                   />
                 </div>
                 <div>
@@ -230,13 +243,13 @@ export default function BookingPage() {
                     value={vehicleForm.plate}
                     onChange={(e) => setVehicleForm({ ...vehicleForm, plate: e.target.value })}
                     placeholder="AA-123-BB"
-                    className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className={inputClass}
                   />
                 </div>
               </div>
               <button
                 type="submit"
-                className="w-full bg-primary text-white font-semibold py-2.5 rounded-lg hover:bg-primary/90 transition-colors mt-2"
+                className="w-full btn-gradient py-3 rounded-xl mt-2"
               >
                 Continuer
               </button>
@@ -246,8 +259,10 @@ export default function BookingPage() {
           {step === "address" && (
             <form onSubmit={handleAddressSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
-                <MapPin className="w-5 h-5 text-primary" />
-                <h2 className="text-lg font-semibold">Adresse et date</h2>
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#CE1126]/20 to-[#F5A623]/20 flex items-center justify-center">
+                  <MapPin className="w-5 h-5 text-[#CE1126]" />
+                </div>
+                <h2 className="text-lg font-bold">Adresse et date</h2>
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1.5">
@@ -260,7 +275,7 @@ export default function BookingPage() {
                   onBlur={(e) => handleCalculatePrice(e.target.value)}
                   required
                   placeholder="15 rue de la Paix, 75001 Paris"
-                  className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className={inputClass}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   Le prix sera calcule en fonction de votre adresse
@@ -275,17 +290,17 @@ export default function BookingPage() {
                   value={addressForm.scheduledAt}
                   onChange={(e) => setAddressForm({ ...addressForm, scheduledAt: e.target.value })}
                   min={new Date().toISOString().slice(0, 16)}
-                  className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className={inputClass}
                 />
               </div>
 
               {isPricingLoading ? (
-                <div className="bg-muted/50 rounded-xl p-4 flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                <div className="glass rounded-xl p-4 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#CE1126]" />
                   <span className="text-sm text-muted-foreground">Calcul du prix...</span>
                 </div>
               ) : priceResult ? (
-                <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
+                <div className="glass rounded-xl p-4 border-[#CE1126]/20">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Distance estimee</span>
                     <span className="text-sm font-medium">{priceResult.distanceKm} km</span>
@@ -300,9 +315,9 @@ export default function BookingPage() {
                       <span className="text-sm">{formatPrice(priceResult.breakdown.distanceFeeCents)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between items-center mt-2 pt-2 border-t border-primary/20">
-                    <span className="font-semibold text-foreground">Total TTC</span>
-                    <span className="font-bold text-primary text-lg">
+                  <div className="flex justify-between items-center mt-2 pt-2 border-t border-border/50">
+                    <span className="font-bold">Total TTC</span>
+                    <span className="font-black text-gradient text-lg">
                       {formatPrice(priceResult.priceEuroCents)}
                     </span>
                   </div>
@@ -313,13 +328,13 @@ export default function BookingPage() {
                 <button
                   type="button"
                   onClick={() => setStep("vehicle")}
-                  className="flex-1 border border-border text-foreground font-semibold py-2.5 rounded-lg hover:bg-muted transition-colors"
+                  className="flex-1 glass font-semibold py-3 rounded-xl hover:bg-white/10 transition-all"
                 >
                   Retour
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-primary text-white font-semibold py-2.5 rounded-lg hover:bg-primary/90 transition-colors"
+                  className="flex-1 btn-gradient py-3 rounded-xl"
                 >
                   Continuer
                 </button>
@@ -330,8 +345,10 @@ export default function BookingPage() {
           {step === "contact" && (
             <form onSubmit={handleContactSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
-                <User className="w-5 h-5 text-primary" />
-                <h2 className="text-lg font-semibold">Vos coordonnees</h2>
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#CE1126]/20 to-[#F5A623]/20 flex items-center justify-center">
+                  <User className="w-5 h-5 text-[#CE1126]" />
+                </div>
+                <h2 className="text-lg font-bold">Vos coordonnees</h2>
               </div>
               {[
                 { name: "name", label: "Nom complet *", type: "text", placeholder: "Jean Dupont" },
@@ -346,7 +363,7 @@ export default function BookingPage() {
                     onChange={(e) => setContactForm({ ...contactForm, [name]: e.target.value })}
                     required={label.endsWith("*")}
                     placeholder={placeholder}
-                    className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className={inputClass}
                   />
                 </div>
               ))}
@@ -357,20 +374,20 @@ export default function BookingPage() {
                   onChange={(e) => setContactForm({ ...contactForm, notes: e.target.value })}
                   placeholder="Symptomes, informations complementaires..."
                   rows={3}
-                  className="w-full px-3 py-2.5 border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+                  className={`${inputClass} resize-none`}
                 />
               </div>
               <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={() => setStep("address")}
-                  className="flex-1 border border-border text-foreground font-semibold py-2.5 rounded-lg hover:bg-muted transition-colors"
+                  className="flex-1 glass font-semibold py-3 rounded-xl hover:bg-white/10 transition-all"
                 >
                   Retour
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-primary text-white font-semibold py-2.5 rounded-lg hover:bg-primary/90 transition-colors"
+                  className="flex-1 btn-gradient py-3 rounded-xl"
                 >
                   Continuer
                 </button>
@@ -380,28 +397,28 @@ export default function BookingPage() {
 
           {step === "summary" && (
             <div className="space-y-4">
-              <h2 className="text-lg font-semibold mb-4">Recapitulatif</h2>
+              <h2 className="text-lg font-bold mb-4">Recapitulatif</h2>
 
               {error && (
-                <div className="bg-destructive/10 text-destructive text-sm px-4 py-3 rounded-lg">
+                <div className="bg-destructive/10 text-destructive text-sm px-4 py-3 rounded-lg border border-destructive/20">
                   {error}
                 </div>
               )}
 
               <div className="space-y-3">
-                <div className="bg-muted/50 rounded-xl p-4">
-                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                <div className="glass rounded-xl p-4">
+                  <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
                     Vehicule
                   </h3>
-                  <p className="font-medium">{vehicleForm.year} {vehicleForm.make} {vehicleForm.model}</p>
+                  <p className="font-semibold">{vehicleForm.year} {vehicleForm.make} {vehicleForm.model}</p>
                   {vehicleForm.plate && <p className="text-sm text-muted-foreground">{vehicleForm.plate}</p>}
                 </div>
 
-                <div className="bg-muted/50 rounded-xl p-4">
-                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                <div className="glass rounded-xl p-4">
+                  <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
                     Lieu d'intervention
                   </h3>
-                  <p className="font-medium">{addressForm.address}</p>
+                  <p className="font-semibold">{addressForm.address}</p>
                   {addressForm.scheduledAt && (
                     <p className="text-sm text-muted-foreground mt-1">
                       {new Date(addressForm.scheduledAt).toLocaleDateString("fr-FR", {
@@ -416,20 +433,20 @@ export default function BookingPage() {
                   )}
                 </div>
 
-                <div className="bg-muted/50 rounded-xl p-4">
-                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                <div className="glass rounded-xl p-4">
+                  <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
                     Contact
                   </h3>
-                  <p className="font-medium">{contactForm.name}</p>
+                  <p className="font-semibold">{contactForm.name}</p>
                   <p className="text-sm text-muted-foreground">{contactForm.email}</p>
                   {contactForm.phone && <p className="text-sm text-muted-foreground">{contactForm.phone}</p>}
                 </div>
 
                 {priceResult && (
-                  <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
+                  <div className="glass rounded-xl p-4 glow-gold">
                     <div className="flex justify-between items-center">
-                      <span className="font-semibold text-foreground">Montant a regler</span>
-                      <span className="font-bold text-primary text-xl">
+                      <span className="font-bold">Montant a regler</span>
+                      <span className="font-black text-gradient text-xl">
                         {formatPrice(priceResult.priceEuroCents)}
                       </span>
                     </div>
@@ -440,14 +457,14 @@ export default function BookingPage() {
               <div className="flex gap-3 mt-2">
                 <button
                   onClick={() => setStep("contact")}
-                  className="flex-1 border border-border text-foreground font-semibold py-2.5 rounded-lg hover:bg-muted transition-colors"
+                  className="flex-1 glass font-semibold py-3 rounded-xl hover:bg-white/10 transition-all"
                 >
                   Modifier
                 </button>
                 <button
                   onClick={handleBooking}
                   disabled={isLoading}
-                  className="flex-1 bg-primary text-white font-semibold py-2.5 rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 btn-gradient py-3 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
                     <>
