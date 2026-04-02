@@ -1,5 +1,6 @@
 import { Link, useSearch } from "wouter";
-import { CheckCircle, Wrench } from "lucide-react";
+import { LogoLight } from "@/components/Logo";
+import { CheckCircle } from "lucide-react";
 
 export default function PaymentSuccessPage() {
   const search = useSearch();
@@ -7,14 +8,11 @@ export default function PaymentSuccessPage() {
   const appointmentId = params.get("appointment");
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex flex-col">
-      <header className="border-b border-border bg-white">
+    <div className="min-h-screen bg-gradient-to-b from-card to-background flex flex-col">
+      <header className="border-b border-border bg-card">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-              <Wrench className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-xl font-bold text-foreground">DiagAuto</span>
+          <Link href="/">
+            <LogoLight />
           </Link>
         </div>
       </header>

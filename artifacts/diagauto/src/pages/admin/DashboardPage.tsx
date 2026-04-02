@@ -77,7 +77,7 @@ export default function DashboardPage() {
             Bonjour, {user.name}
           </h2>
           <p className="text-muted-foreground text-sm mt-1">
-            Voici un apercu de l'activite DiagAuto
+            Voici un apercu de l'activite
           </p>
         </div>
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
-import { Wrench } from "lucide-react";
+import { LogoLight } from "@/components/Logo";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -48,14 +48,11 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex flex-col">
-      <header className="border-b border-border bg-white">
+    <div className="min-h-screen bg-gradient-to-b from-card to-background flex flex-col">
+      <header className="border-b border-border bg-card">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-              <Wrench className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-xl font-bold text-foreground">DiagAuto</span>
+          <Link href="/">
+            <LogoLight />
           </Link>
         </div>
       </header>
@@ -69,7 +66,7 @@ export default function RegisterPage() {
             </p>
           </div>
 
-          <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
+          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
                 <div className="bg-destructive/10 text-destructive text-sm px-4 py-3 rounded-lg">

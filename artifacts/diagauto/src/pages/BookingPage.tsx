@@ -7,7 +7,8 @@ import {
   createCheckout,
 } from "@workspace/api-client-react";
 import { formatPrice } from "@/lib/utils";
-import { Wrench, MapPin, Car, User, Loader2, CheckCircle } from "lucide-react";
+import { LogoLight } from "@/components/Logo";
+import { MapPin, Car, User, Loader2, CheckCircle } from "lucide-react";
 
 interface PriceResult {
   priceEuroCents: number;
@@ -133,14 +134,11 @@ export default function BookingPage() {
   const currentStepIndex = steps.findIndex((s) => s.id === step);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
-      <header className="border-b border-border bg-white sticky top-0 z-10">
+    <div className="min-h-screen bg-gradient-to-b from-card to-background">
+      <header className="border-b border-border bg-card sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-              <Wrench className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-xl font-bold text-foreground">DiagAuto</span>
+            <LogoLight />
           </Link>
           <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
             Retour

@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { Logo } from "@/components/Logo";
 import {
   LayoutDashboard,
   Calendar,
@@ -11,7 +12,6 @@ import {
   LogOut,
   Menu,
   X,
-  Wrench,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -90,17 +90,9 @@ export function AppLayout({ children, title }: AppLayoutProps) {
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
       <div className="p-6 border-b border-sidebar-border">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 bg-sidebar-primary rounded-lg flex items-center justify-center">
-            <Wrench className="w-4 h-4 text-white" />
-          </div>
-          <span className="text-xl font-bold text-white tracking-tight">
-            DiagAuto
-          </span>
+        <Link href="/">
+          <Logo showSubtitle />
         </Link>
-        <p className="text-sidebar-foreground/60 text-xs mt-1 pl-10">
-          Diagnostic à domicile
-        </p>
       </div>
 
       <nav className="flex-1 p-4 space-y-1">
@@ -148,12 +140,10 @@ export function AppLayout({ children, title }: AppLayoutProps) {
 
   return (
     <div className="min-h-screen flex bg-background">
-      {/* Desktop sidebar */}
       <aside className="hidden lg:flex lg:flex-col w-64 bg-sidebar border-r border-sidebar-border flex-shrink-0">
         <SidebarContent />
       </aside>
 
-      {/* Mobile sidebar */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
@@ -166,9 +156,7 @@ export function AppLayout({ children, title }: AppLayoutProps) {
         </div>
       )}
 
-      {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
         <header className="h-14 bg-card border-b border-border flex items-center px-4 gap-4 flex-shrink-0">
           <button
             onClick={() => setSidebarOpen(true)}
@@ -181,7 +169,6 @@ export function AppLayout({ children, title }: AppLayoutProps) {
           )}
         </header>
 
-        {/* Page content */}
         <main className="flex-1 p-6 overflow-auto">{children}</main>
       </div>
     </div>
