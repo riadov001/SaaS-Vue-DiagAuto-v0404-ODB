@@ -61,6 +61,17 @@ DiagAuto is a French automotive OBD diagnostic appointment platform (PWA/web app
 - **Payments**: Stripe Checkout one-time payment, webhook updates appointment status to "paid", auto-creates invoice, sends confirmation email
 - **Email**: Resend connector for booking confirmation emails
 
+### UX Enhancements
+- **Car make/model autocomplete**: `src/lib/car-data.ts` — 35+ brands, models auto-filter by selected make (`CarCombobox` component)
+- **Address autocomplete**: `src/components/AddressAutocomplete.tsx` — OpenStreetMap Nominatim with debounced suggestions, French addresses
+- **Technician route map**: OSRM routing draws polyline between appointments, shows distance/duration, links to Google Maps for live traffic
+
+### Stripe Configuration
+Stripe requires one of:
+1. Replit Stripe connector (connect via integrations panel)
+2. Direct env vars: `STRIPE_SECRET_KEY` (sk_test_... or sk_live_...) and `STRIPE_PUBLISHABLE_KEY`
+Stripe initialization error at startup is non-fatal; server runs fine, payments will fail until configured.
+
 ### Seeds (dev)
 - superadmin: admin@diagauto.fr / Admin123! (role: superadmin)
 - technician: tech@diagauto.fr / Tech123! (role: technician)

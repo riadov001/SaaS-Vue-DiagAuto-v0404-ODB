@@ -9,6 +9,9 @@ import {
 import { formatPrice } from "@/lib/utils";
 import { LogoLight } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { CarCombobox } from "@/components/CarCombobox";
+import { AddressAutocomplete } from "@/components/AddressAutocomplete";
+import { CAR_MAKE_NAMES, getModelsForMake } from "@/lib/car-data";
 import { MapPin, Car, User, Loader2, CheckCircle } from "lucide-react";
 
 interface PriceResult {
@@ -59,9 +62,7 @@ export default function BookingPage() {
     if (!address.trim()) return;
     setIsPricingLoading(true);
     try {
-      const result = await calculatePrice({
-        customerAddress: address,
-      });
+      const result = await calculatePrice({ customerAddress: address });
       setPriceResult(result);
     } catch {
       setPriceResult({
@@ -78,6 +79,7 @@ export default function BookingPage() {
 
   const handleVehicleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!vehicleForm.make || !vehicleForm.model) return;
     setStep("address");
   };
 
@@ -114,27 +116,29 @@ export default function BookingPage() {
         priceEuroCents: priceResult.priceEuroCents,
       });
 
-      const checkout = await createCheckout({
-        appointmentId: appointment.id,
-      });
-
+      const checkout = await createCheckout({ appointmentId: appointment.id });
       window.location.href = checkout.url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de la creation du rendez-vous");
+      setError(
+        err instanceof Error ? err.message : "Erreur lors de la création du rendez-vous",
+      );
       setIsLoading(false);
     }
   };
 
   const steps: { id: Step; label: string }[] = [
-    { id: "vehicle", label: "Vehicule" },
+    { id: "vehicle", label: "Véhicule" },
     { id: "address", label: "Adresse" },
     { id: "contact", label: "Contact" },
-    { id: "summary", label: "Resume" },
+    { id: "summary", label: "Résumé" },
   ];
 
   const currentStepIndex = steps.findIndex((s) => s.id === step);
 
-  const inputClass = "w-full px-3 py-2.5 bg-background/50 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#CE1126]/50 focus:border-[#CE1126]/50 transition-all";
+  const inputClass =
+    "w-full px-3 py-2.5 bg-background/50 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#CE1126]/50 focus:border-[#CE1126]/50 transition-all";
+
+  const availableModels = getModelsForMake(vehicleForm.make);
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
@@ -158,6 +162,7 @@ export default function BookingPage() {
       </header>
 
       <div className="max-w-2xl mx-auto px-4 py-8 relative z-10">
+        {/* Step indicator */}
         <div className="flex items-center justify-between mb-8">
           {steps.map((s, i) => (
             <div key={s.id} className="flex items-center flex-1">
@@ -184,7 +189,9 @@ export default function BookingPage() {
               {i < steps.length - 1 && (
                 <div
                   className={`h-0.5 flex-1 mx-2 rounded transition-colors ${
-                    i < currentStepIndex ? "bg-gradient-to-r from-[#CE1126] to-[#F5A623]" : "bg-border"
+                    i < currentStepIndex
+                      ? "bg-gradient-to-r from-[#CE1126] to-[#F5A623]"
+                      : "bg-border"
                   }`}
                 />
               )}
@@ -193,39 +200,44 @@ export default function BookingPage() {
         </div>
 
         <div className="glass rounded-2xl p-6">
+          {/* Step 1: Vehicle */}
           {step === "vehicle" && (
             <form onSubmit={handleVehicleSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#CE1126]/20 to-[#F5A623]/20 flex items-center justify-center">
                   <Car className="w-5 h-5 text-[#CE1126]" />
                 </div>
-                <h2 className="text-lg font-bold">Informations du vehicule</h2>
+                <h2 className="text-lg font-bold">Informations du véhicule</h2>
               </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Marque *</label>
-                  <input
-                    type="text"
+                  <CarCombobox
                     value={vehicleForm.make}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, make: e.target.value })}
-                    required
+                    onChange={(make) => {
+                      setVehicleForm({ ...vehicleForm, make, model: "" });
+                    }}
+                    options={CAR_MAKE_NAMES}
                     placeholder="Renault, Peugeot..."
                     className={inputClass}
+                    required
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1.5">Modele *</label>
-                  <input
-                    type="text"
+                  <label className="block text-sm font-medium mb-1.5">Modèle *</label>
+                  <CarCombobox
                     value={vehicleForm.model}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, model: e.target.value })}
-                    required
+                    onChange={(model) => setVehicleForm({ ...vehicleForm, model })}
+                    options={availableModels}
                     placeholder="Clio, 308..."
                     className={inputClass}
+                    required
+                    disabled={!vehicleForm.make}
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1.5">Annee *</label>
+                  <label className="block text-sm font-medium mb-1.5">Année *</label>
                   <input
                     type="number"
                     value={vehicleForm.year}
@@ -241,21 +253,26 @@ export default function BookingPage() {
                   <input
                     type="text"
                     value={vehicleForm.plate}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, plate: e.target.value })}
+                    onChange={(e) =>
+                      setVehicleForm({ ...vehicleForm, plate: e.target.value })
+                    }
                     placeholder="AA-123-BB"
                     className={inputClass}
                   />
                 </div>
               </div>
+
               <button
                 type="submit"
-                className="w-full btn-gradient py-3 rounded-xl mt-2"
+                disabled={!vehicleForm.make || !vehicleForm.model}
+                className="w-full btn-gradient py-3 rounded-xl mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Continuer
               </button>
             </form>
           )}
 
+          {/* Step 2: Address & Date */}
           {step === "address" && (
             <form onSubmit={handleAddressSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
@@ -264,31 +281,39 @@ export default function BookingPage() {
                 </div>
                 <h2 className="text-lg font-bold">Adresse et date</h2>
               </div>
+
               <div>
                 <label className="block text-sm font-medium mb-1.5">
                   Adresse d'intervention *
                 </label>
-                <input
-                  type="text"
+                <AddressAutocomplete
                   value={addressForm.address}
-                  onChange={(e) => setAddressForm({ ...addressForm, address: e.target.value })}
-                  onBlur={(e) => handleCalculatePrice(e.target.value)}
-                  required
-                  placeholder="15 rue de la Paix, 75001 Paris"
+                  onChange={(val) => {
+                    setAddressForm({ ...addressForm, address: val });
+                    setPriceResult(null);
+                  }}
+                  onSelect={(address) => {
+                    setAddressForm((f) => ({ ...f, address }));
+                    handleCalculatePrice(address);
+                  }}
                   className={inputClass}
+                  required
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Le prix sera calcule en fonction de votre adresse
+                  Le prix sera calculé en fonction de votre adresse
                 </p>
               </div>
+
               <div>
                 <label className="block text-sm font-medium mb-1.5">
-                  Date et heure souhaitees
+                  Date et heure souhaitées
                 </label>
                 <input
                   type="datetime-local"
                   value={addressForm.scheduledAt}
-                  onChange={(e) => setAddressForm({ ...addressForm, scheduledAt: e.target.value })}
+                  onChange={(e) =>
+                    setAddressForm({ ...addressForm, scheduledAt: e.target.value })
+                  }
                   min={new Date().toISOString().slice(0, 16)}
                   className={inputClass}
                 />
@@ -297,22 +322,26 @@ export default function BookingPage() {
               {isPricingLoading ? (
                 <div className="glass rounded-xl p-4 flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-[#CE1126]" />
-                  <span className="text-sm text-muted-foreground">Calcul du prix...</span>
+                  <span className="text-sm text-muted-foreground">Calcul du prix en cours...</span>
                 </div>
               ) : priceResult ? (
-                <div className="glass rounded-xl p-4 border-[#CE1126]/20">
+                <div className="glass rounded-xl p-4 border border-[#CE1126]/20">
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Distance estimee</span>
+                    <span className="text-sm text-muted-foreground">Distance estimée</span>
                     <span className="text-sm font-medium">{priceResult.distanceKm} km</span>
                   </div>
                   <div className="flex justify-between items-center mt-1">
                     <span className="text-sm text-muted-foreground">Forfait de base</span>
-                    <span className="text-sm">{formatPrice(priceResult.breakdown.baseFeeCents)}</span>
+                    <span className="text-sm">
+                      {formatPrice(priceResult.breakdown.baseFeeCents)}
+                    </span>
                   </div>
                   {priceResult.breakdown.distanceFeeCents > 0 && (
                     <div className="flex justify-between items-center mt-1">
-                      <span className="text-sm text-muted-foreground">Supplement kilometrage</span>
-                      <span className="text-sm">{formatPrice(priceResult.breakdown.distanceFeeCents)}</span>
+                      <span className="text-sm text-muted-foreground">Supplément kilométrage</span>
+                      <span className="text-sm">
+                        {formatPrice(priceResult.breakdown.distanceFeeCents)}
+                      </span>
                     </div>
                   )}
                   <div className="flex justify-between items-center mt-2 pt-2 border-t border-border/50">
@@ -334,7 +363,7 @@ export default function BookingPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isPricingLoading}
+                  disabled={isPricingLoading || !addressForm.address.trim()}
                   className="flex-1 btn-gradient py-3 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isPricingLoading ? (
@@ -350,25 +379,28 @@ export default function BookingPage() {
             </form>
           )}
 
+          {/* Step 3: Contact */}
           {step === "contact" && (
             <form onSubmit={handleContactSubmit} className="space-y-4">
               <div className="flex items-center gap-2 mb-4">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#CE1126]/20 to-[#F5A623]/20 flex items-center justify-center">
                   <User className="w-5 h-5 text-[#CE1126]" />
                 </div>
-                <h2 className="text-lg font-bold">Vos coordonnees</h2>
+                <h2 className="text-lg font-bold">Vos coordonnées</h2>
               </div>
               {[
                 { name: "name", label: "Nom complet *", type: "text", placeholder: "Jean Dupont" },
                 { name: "email", label: "Email *", type: "email", placeholder: "votre@email.fr" },
-                { name: "phone", label: "Telephone", type: "tel", placeholder: "+33 6 12 34 56 78" },
+                { name: "phone", label: "Téléphone", type: "tel", placeholder: "+33 6 12 34 56 78" },
               ].map(({ name, label, type, placeholder }) => (
                 <div key={name}>
                   <label className="block text-sm font-medium mb-1.5">{label}</label>
                   <input
                     type={type}
                     value={contactForm[name as keyof typeof contactForm]}
-                    onChange={(e) => setContactForm({ ...contactForm, [name]: e.target.value })}
+                    onChange={(e) =>
+                      setContactForm({ ...contactForm, [name]: e.target.value })
+                    }
                     required={label.endsWith("*")}
                     placeholder={placeholder}
                     className={inputClass}
@@ -379,8 +411,10 @@ export default function BookingPage() {
                 <label className="block text-sm font-medium mb-1.5">Notes (optionnel)</label>
                 <textarea
                   value={contactForm.notes}
-                  onChange={(e) => setContactForm({ ...contactForm, notes: e.target.value })}
-                  placeholder="Symptomes, informations complementaires..."
+                  onChange={(e) =>
+                    setContactForm({ ...contactForm, notes: e.target.value })
+                  }
+                  placeholder="Symptômes, informations complémentaires..."
                   rows={3}
                   className={`${inputClass} resize-none`}
                 />
@@ -393,19 +427,17 @@ export default function BookingPage() {
                 >
                   Retour
                 </button>
-                <button
-                  type="submit"
-                  className="flex-1 btn-gradient py-3 rounded-xl"
-                >
+                <button type="submit" className="flex-1 btn-gradient py-3 rounded-xl">
                   Continuer
                 </button>
               </div>
             </form>
           )}
 
+          {/* Step 4: Summary */}
           {step === "summary" && (
             <div className="space-y-4">
-              <h2 className="text-lg font-bold mb-4">Recapitulatif</h2>
+              <h2 className="text-lg font-bold mb-4">Récapitulatif</h2>
 
               {error && (
                 <div className="bg-destructive/10 text-destructive text-sm px-4 py-3 rounded-lg border border-destructive/20">
@@ -416,10 +448,14 @@ export default function BookingPage() {
               <div className="space-y-3">
                 <div className="glass rounded-xl p-4">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-                    Vehicule
+                    Véhicule
                   </h3>
-                  <p className="font-semibold">{vehicleForm.year} {vehicleForm.make} {vehicleForm.model}</p>
-                  {vehicleForm.plate && <p className="text-sm text-muted-foreground">{vehicleForm.plate}</p>}
+                  <p className="font-semibold">
+                    {vehicleForm.year} {vehicleForm.make} {vehicleForm.model}
+                  </p>
+                  {vehicleForm.plate && (
+                    <p className="text-sm text-muted-foreground">{vehicleForm.plate}</p>
+                  )}
                 </div>
 
                 <div className="glass rounded-xl p-4">
@@ -447,13 +483,15 @@ export default function BookingPage() {
                   </h3>
                   <p className="font-semibold">{contactForm.name}</p>
                   <p className="text-sm text-muted-foreground">{contactForm.email}</p>
-                  {contactForm.phone && <p className="text-sm text-muted-foreground">{contactForm.phone}</p>}
+                  {contactForm.phone && (
+                    <p className="text-sm text-muted-foreground">{contactForm.phone}</p>
+                  )}
                 </div>
 
                 {priceResult && (
                   <div className="glass rounded-xl p-4 glow-gold">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold">Montant a regler</span>
+                      <span className="font-bold">Montant à régler</span>
                       <span className="font-black text-gradient text-xl">
                         {formatPrice(priceResult.priceEuroCents)}
                       </span>
