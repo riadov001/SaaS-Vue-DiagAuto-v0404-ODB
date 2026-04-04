@@ -1,4 +1,3 @@
-// Stripe integration via Replit connector (connection:conn_stripe_01KN667HRK0E3QF28N2ZTVB5TD)
 import Stripe from "stripe";
 import type { StripeSync as StripeSyncType } from "stripe-replit-sync";
 
@@ -9,51 +8,69 @@ interface ConnectionSettings {
   };
 }
 
-let connectionSettings: ConnectionSettings | undefined;
+async function getCredentialsFromConnector(): Promise<{
+  publishableKey: string;
+  secretKey: string;
+} | null> {
+  try {
+    const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+    const xReplitToken = process.env.REPL_IDENTITY
+      ? "repl " + process.env.REPL_IDENTITY
+      : process.env.WEB_REPL_RENEWAL
+        ? "depl " + process.env.WEB_REPL_RENEWAL
+        : null;
 
-async function getCredentials() {
-  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
-  const xReplitToken = process.env.REPL_IDENTITY
-    ? "repl " + process.env.REPL_IDENTITY
-    : process.env.WEB_REPL_RENEWAL
-      ? "depl " + process.env.WEB_REPL_RENEWAL
-      : null;
+    if (!hostname || !xReplitToken) return null;
 
-  if (!xReplitToken) {
-    throw new Error("X-Replit-Token not found for repl/depl");
+    const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
+    const targetEnvironment = isProduction ? "production" : "development";
+
+    const url = new URL(`https://${hostname}/api/v2/connection`);
+    url.searchParams.set("include_secrets", "true");
+    url.searchParams.set("connector_names", "stripe");
+    url.searchParams.set("environment", targetEnvironment);
+
+    const response = await fetch(url.toString(), {
+      headers: {
+        Accept: "application/json",
+        "X-Replit-Token": xReplitToken,
+      },
+    });
+
+    const data = (await response.json()) as { items?: ConnectionSettings[] };
+    const settings = data.items?.[0];
+
+    if (settings?.settings.publishable && settings?.settings.secret) {
+      return {
+        publishableKey: settings.settings.publishable,
+        secretKey: settings.settings.secret,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function getCredentials(): Promise<{
+  publishableKey: string;
+  secretKey: string;
+}> {
+  // Try Replit connector first
+  const connectorCreds = await getCredentialsFromConnector();
+  if (connectorCreds) return connectorCreds;
+
+  // Fall back to direct environment variables
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY ?? "";
+
+  if (!secretKey) {
+    throw new Error(
+      "Stripe not configured. Set STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY environment variables, or connect via the Stripe integration.",
+    );
   }
 
-  const connectorName = "stripe";
-  const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
-  const targetEnvironment = isProduction ? "production" : "development";
-
-  const url = new URL(`https://${hostname}/api/v2/connection`);
-  url.searchParams.set("include_secrets", "true");
-  url.searchParams.set("connector_names", connectorName);
-  url.searchParams.set("environment", targetEnvironment);
-
-  const response = await fetch(url.toString(), {
-    headers: {
-      Accept: "application/json",
-      "X-Replit-Token": xReplitToken,
-    },
-  });
-
-  const data = (await response.json()) as { items?: ConnectionSettings[] };
-  connectionSettings = data.items?.[0];
-
-  if (
-    !connectionSettings ||
-    !connectionSettings.settings.publishable ||
-    !connectionSettings.settings.secret
-  ) {
-    throw new Error(`Stripe ${targetEnvironment} connection not found`);
-  }
-
-  return {
-    publishableKey: connectionSettings.settings.publishable,
-    secretKey: connectionSettings.settings.secret,
-  };
+  return { secretKey, publishableKey };
 }
 
 // WARNING: Never cache this client.

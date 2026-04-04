@@ -354,9 +354,18 @@ router.put("/appointments/:id", requireAdminOrAbove, async (req, res) => {
 router.delete("/appointments/:id", requireAdminOrAbove, async (req, res) => {
   try {
     const id: string = String(req.params["id"]);
+
+    // Delete related records first to avoid foreign key constraint errors
+    await db
+      .delete(interventionSheetsTable)
+      .where(eq(interventionSheetsTable.appointmentId, id));
+    await db
+      .delete(invoicesTable)
+      .where(eq(invoicesTable.appointmentId, id));
     await db
       .delete(appointmentsTable)
       .where(eq(appointmentsTable.id, id));
+
     res.json({ message: "Rendez-vous supprimé" });
   } catch (err) {
     console.error(err);

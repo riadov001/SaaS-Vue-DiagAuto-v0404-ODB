@@ -83,7 +83,7 @@ export default function BookingPage() {
 
   const handleAddressSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!priceResult) {
+    if (!priceResult && addressForm.address.trim()) {
       await handleCalculatePrice(addressForm.address);
     }
     setStep("contact");
@@ -334,9 +334,17 @@ export default function BookingPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 btn-gradient py-3 rounded-xl"
+                  disabled={isPricingLoading}
+                  className="flex-1 btn-gradient py-3 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  Continuer
+                  {isPricingLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Calcul...
+                    </>
+                  ) : (
+                    "Continuer"
+                  )}
                 </button>
               </div>
             </form>
