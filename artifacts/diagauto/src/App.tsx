@@ -20,6 +20,7 @@ import OBDConfigPage from "@/pages/admin/OBDConfigPage";
 import TechnicianRoutePage from "@/pages/technician/RoutePage";
 import InterventionPage from "@/pages/technician/InterventionPage";
 import CustomerAppointmentsPage from "@/pages/customer/AppointmentsPage";
+import OBDSimulatorPage from "@/pages/OBDSimulatorPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -60,6 +61,7 @@ function Router() {
       <Route path="/utilisateurs" component={UsersPage} />
       <Route path="/factures" component={InvoicesPage} />
       <Route path="/configuration-obd" component={OBDConfigPage} />
+      <Route path="/obd-simulateur" component={OBDSimulatorPage} />
 
       {/* Technician routes */}
       <Route path="/ma-tournee" component={TechnicianRoutePage} />

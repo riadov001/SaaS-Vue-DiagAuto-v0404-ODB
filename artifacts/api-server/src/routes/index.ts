@@ -13,6 +13,7 @@ import aiRouter from "./ai.js";
 import dashboardRouter from "./dashboard.js";
 import technicianRouter from "./technician.js";
 import timeclockRouter from "./timeclock.js";
+import obdSimulatorRouter from "./obdSimulator.js";
 
 const router: IRouter = Router();
 
@@ -29,6 +30,7 @@ router.use(aiRouter);
 router.use(dashboardRouter);
 router.use(technicianRouter);
 router.use(timeclockRouter);
+router.use(obdSimulatorRouter);
 
 export { webhookRouter };
 export default router;
